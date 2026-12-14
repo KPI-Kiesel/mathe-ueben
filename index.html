@@ -93,6 +93,10 @@
   .opt-row { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
   .opt-row input[type=radio] { width: 22px; height: 22px; flex: none; }
   .task-meta { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 4px 0 12px; }
+  .part { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 6px; margin-top: 12px; background: #fafbfd; }
+  .part-q { font-size: 1.12rem; font-weight: 600; line-height: 1.45; margin-bottom: 8px; white-space: pre-line; }
+  .part .feedback { text-align: left; }
+  .tools { margin-top: 0; }
   .msg.tip { background: #fff7e0; color: #5c4400; }
   .msg.help { background: #fdeaea; color: #6e1d1d; }
   .graph { margin: 6px 0 14px; overflow-x: auto; }
@@ -247,7 +251,8 @@ const K0KA2 = (() => {
   const listTask = (q, vals, o = {}) => ({ type: "list", q, vals, show: vals.map(num).join("; "), ...o,
     diag: (o.diag || []).filter(([v]) => !sameList(v, vals)) });   // Diagnosen, die zufällig der Lösung entsprechen, weglassen
   const tupleTask = (q, vals, kind, o = {}) => ({ type: "tuple", q, vals, kind,
-    show: kind === "vec" ? `{{${vals.map(num).join(";")}}}` : `(${vals.map(num).join(" | ")})`, ...o });
+    show: kind === "vec" ? `{{${vals.map(num).join(";")}}}` : `(${vals.map(num).join(" | ")})`, ...o,
+    diag: (o.diag || []).filter(([v]) => v.some((x, i) => Math.abs(x - vals[i]) > (o.tol || 0) + 1e-6)) });
   const diagList = (correct, list, tol = 1e-6) => list.filter(([v]) => Number.isFinite(v) && Math.abs(v - correct) > tol + 0.02);
   const tf = (t, x) => t.k === "pow" ? fv(t.c) * x ** t.e : t.k === "sqrt" ? fv(t.c) * Math.sqrt(x) : fv(t.c) / Math.sqrt(x);
   const pf = T => x => T.filter(Boolean).reduce((s, t) => s + tf(t, x), 0);
@@ -710,7 +715,7 @@ ${fx(T)}`, [xs, ys], "point", {
         help: `Ansatz: ${ctx.d.eq}. Nur Lösungen im Bereich ${ctx.dom} sind sinnvoll.`,
         diag: (ctx.d.wrong || []).filter(([v]) => v.length).map(([v, m]) => [v.map(x => Math.round(x * 100) / 100), m]) })
     ];
-    return { series: parts.map((p, i) => ({ ...p, q: `${head}\n${"abcd"[i]}) ${p.q}`, part: "abcd"[i] })) };
+    return { intro: head, parts };   // eine Aufgabe, Teilaufgaben a)–d) mit je eigener Eingabe, Tipps und Prüfung
   }
 
   /* ---------- 7 Punkte und Vektoren im Raum ---------- */
@@ -719,7 +724,7 @@ ${fx(T)}`, [xs, ys], "point", {
     const pt = (n, p) => `${n}(${p.map(num).join(" | ")})`;
     const r = Math.random();
     if (r < .2) {   // Parallelogramm ABCD: D = A + (C − B)
-      const A = [rnd(-4, 4), rnd(-4, 4), rnd(-4, 4)], B = add(A, [rnd(-4, 4), rnd(-4, 4), rnd(-3, 3)]), C = add(B, [rnd(-4, 4), nz(-4, 4), rnd(-3, 3)]);
+      const A = [rnd(-4, 4), rnd(-4, 4), rnd(-4, 4)], B = add(A, [nz(-4, 4), rnd(-4, 4), rnd(-3, 3)]), C = add(B, [rnd(-4, 4), nz(-4, 4), rnd(-3, 3)]);
       const D = add(A, sub(C, B));
       return tupleTask(`Die Punkte A, B, C und D bilden das Parallelogramm ABCD. Bestimme D.
 ${pt("A", A)}   ${pt("B", B)}   ${pt("C", C)}`, D, "point", {
@@ -834,7 +839,7 @@ Bestimme die Koordinaten von ${ask}.`, P8[ask], "point", {
   // Themenname an jede Aufgabe hängen (für Zusammenfassung und Empfehlungen)
   const tag = (fn, topic) => () => {
     const t = fn();
-    if (t.series) return { series: t.series.map(p => ({ topic, ...p })) };
+    if (t.parts) return { ...t, topic, parts: t.parts.map(p => ({ topic, ...p })) };
     return { topic, ...t };
   };
   const T1 = tag(regeln, "Ableitungsregeln"), T2 = tag(diffq, "Differenzenquotient & Ableitung als Grenzwert"), T3 = tag(tangente, "Tangente & Normale"),
@@ -1436,15 +1441,12 @@ async function play(pkgId, topicId, carry) {
 
   const qEl = h("div", { class: "task" });
   const graphEl = h("div", {});
-  const metaEl = h("div", { class: "task-meta" });
-  const tipEl = h("div", {});
   const guideEl = h("div", { class: "msg guide-box", hidden: true }, h("b", {}, "So gibst du deine Lösungen ein"), inputGuide());
-  const ansEl = h("div", {});
-  const fbEl = h("div", { class: "feedback" });
-  const helpEl = h("div", {});
+  const partsEl = h("div", {});
+  const fbEl = h("div", { class: "feedback" });   // Rückmeldung zur vorherigen Aufgabe
   const sScore = h("b", {}), sStreak = h("b", {}), sSolved = h("b", {});
   const upd = () => { sScore.textContent = score; sStreak.textContent = streak; sSolved.textContent = solved; };
-  let queue = [], cur = null, meta = null, wrong = false, tipsUsed = 0, seriesQ = [];
+  let queue = [], cur = null;
 
   // ----- Sitzungsdaten für Feedback, Zusammenfassung und Empfehlungen -----
   session = carry && carry.pkgId === pkgId ? carry : { pkgId, title: pkg.title, n: 0, first: 0, pts: 0, topics: {}, withTopics: !!topic };
@@ -1511,162 +1513,161 @@ async function play(pkgId, topicId, carry) {
     lastRank = rank;
   }
 
-  const tipCost = () => Math.ceil(meta.pts / (meta.tips.length + 1));
-  const capLeft = () => meta.easy ? Math.max(0, EASY_CAP - easyPts) : Infinity;
-  const worth = () => wrong ? 0 : Math.max(0, Math.min(meta.pts - tipsUsed * tipCost(), capLeft()));
+  const tipCostOf = st => Math.ceil(st.meta.pts / (st.meta.tips.length + 1));
+  const capLeftOf = st => st.meta.easy ? Math.max(0, EASY_CAP - easyPts) : Infinity;
+  const worthOf = st => st.wrong ? 0 : Math.max(0, Math.min(st.meta.pts - st.tips * tipCostOf(st), capLeftOf(st)));
 
   function next() {
-    if (seriesQ.length) cur = seriesQ.shift();   // nächste Teilaufgabe (b, c, d …) einer Aufgabe mit Kontext
-    else if (pkg.gen) {   // ist das Limit für leichte Aufgaben erreicht, bevorzugt schwerere Aufgaben ziehen
-      for (let i = 0; i < 40; i++) {
-        cur = pkg.gen();
-        if (cur.series) { seriesQ = cur.series.slice(1); cur = cur.series[0]; break; }
-        if (!(taskMeta(cur).easy && easyPts >= EASY_CAP)) break;
-      }
+    if (pkg.gen) {   // ist das Limit für leichte Aufgaben erreicht, bevorzugt schwerere Aufgaben ziehen
+      for (let i = 0; i < 40; i++) { cur = pkg.gen(); if (cur.parts || !(taskMeta(cur).easy && easyPts >= EASY_CAP)) break; }
     } else { if (!queue.length) queue = shuffle(pkg.tasks.slice()); cur = queue.pop(); }
-    meta = taskMeta(cur); wrong = false; tipsUsed = 0;
     showTask();
   }
-  function drawMeta() {
-    const lvl = meta.pts <= 5 ? "leicht" : meta.pts <= 10 ? "mittel" : "schwer";
-    const w = worth();
-    const status = wrong ? "keine Punkte mehr (vorher falsch beantwortet)"
-      : meta.easy && capLeft() === 0 ? `keine Punkte – das Limit von ${EASY_CAP} Punkten für leichte Aufgaben ist erreicht`
-      : `${w} ${w === 1 ? "Punkt" : "Punkte"}`;
-    const tipBtn = tipsUsed < meta.tips.length
-      ? h("button", { class: "secondary small", onclick: showTip }, w > 0 ? `💡 Tipp (−${Math.min(tipCost(), w)} Punkte)` : "💡 Tipp")
-      : null;
-    const guideBtn = cur.type !== "mc" ? h("button", { class: "secondary small", onclick: () => { guideEl.hidden = !guideEl.hidden; } }, "ℹ️ Eingabehilfe") : null;
-    metaEl.replaceChildren(...[h("span", { class: "tag" }, lvl), h("span", { class: "hint" }, "Diese Aufgabe: " + status), tipBtn, guideBtn].filter(Boolean));
+  function solutionOf(t) {
+    if (t.show) return (t.showPrefix || "") + t.show;
+    if (t.type === "mc") return String(t.opts[t.correct]);
+    const s = String(t.a).split(";").map(x => x.trim()).join(" oder ");
+    return t.tol ? `${s} (erlaubte Abweichung ±${String(Math.round(t.tol * 100) / 100).replace(".", ",")})` : s;
   }
-  function showTip() {
-    tipsUsed++;
-    tipEl.append(h("div", { class: "msg tip" }, h("b", {}, `Tipp ${tipsUsed}: `), mathText(meta.tips[tipsUsed - 1])));
-    drawMeta();
-  }
-  function solutionText() {
-    if (cur.show) return (cur.showPrefix || "") + cur.show;
-    if (cur.type === "mc") return String(cur.opts[cur.correct]);
-    const s = String(cur.a).split(";").map(x => x.trim()).join(" oder ");
-    return cur.tol ? `${s} (erlaubte Abweichung ±${String(Math.round(cur.tol * 100) / 100).replace(".", ",")})` : s;
-  }
-  function explain(input, btnIndex, val) {   // passende Hilfestellung suchen
-    if (val && Array.isArray(cur.diag)) {
-      for (const [ref, text] of cur.diag) {
-        if (cur.type === "expr" && typeof ref === "function" && sameFn(val, ref, cur.pos)) return text;
-        if (cur.type === "list" && Array.isArray(ref) && sameSet(val, ref, cur.tol)) return text;
-        if (cur.type === "tuple" && Array.isArray(ref) && sameVec(val, ref, cur.tol)) return text;
+  function explainOf(t, st, input, btnIndex, val) {   // passende Hilfestellung suchen
+    if (val && Array.isArray(t.diag)) {
+      for (const [ref, text] of t.diag) {
+        if (t.type === "expr" && typeof ref === "function" && sameFn(val, ref, t.pos)) return text;
+        if (t.type === "list" && Array.isArray(ref) && sameSet(val, ref, t.tol)) return text;
+        if (t.type === "tuple" && Array.isArray(ref) && sameVec(val, ref, t.tol)) return text;
       }
-      if (cur.type === "expr" && sameFn(val, cur.f, cur.pos, 0.02)) return "Fast! Rechne mit exakten Werten (Brüchen) statt mit gerundeten Dezimalzahlen, z. B. 2/3 statt 0,67.";
-      if (cur.type === "list" && val.length !== cur.vals.length) return `Es gibt ${cur.vals.length === 1 ? "genau eine Lösung" : cur.vals.length + " Lösungen"}. ` + (meta.help || "");
+      if (t.type === "expr" && sameFn(val, t.f, t.pos, 0.02)) return "Fast! Rechne mit exakten Werten (Brüchen) statt mit gerundeten Dezimalzahlen, z. B. 2/3 statt 0,67.";
+      if (t.type === "list" && val.length !== t.vals.length) return `Es gibt ${t.vals.length === 1 ? "genau eine Lösung" : t.vals.length + " Lösungen"}. ` + (st.meta.help || "");
     }
-    if (cur.type === "num" && Array.isArray(cur.diag)) {
+    if (t.type === "num" && Array.isArray(t.diag)) {
       const x = parseNum(input);
-      if (Number.isFinite(x)) for (const [v, text] of cur.diag) {
-        const tol = cur.tol ? cur.tol * 0.6 : Math.max(0.011, 1e-6 * Math.abs(v));
+      if (Number.isFinite(x)) for (const [v, text] of t.diag) {
+        const tol = t.tol ? t.tol * 0.6 : Math.max(0.011, 1e-6 * Math.abs(v));
         if (Number.isFinite(v) && Math.abs(x - v) <= tol) return text;
       }
     }
-    if (cur.type === "mc" && btnIndex != null) {
-      const opt = cur.opts[btnIndex];
-      if (cur.why && cur.why[opt]) return cur.why[opt];
+    if (t.type === "mc" && btnIndex != null) {
+      const opt = t.opts[btnIndex];
+      if (t.why && t.why[opt]) return t.why[opt];
     }
-    return meta.help || meta.tips[meta.tips.length - 1] || "";
+    return st.meta.help || st.meta.tips[st.meta.tips.length - 1] || "";
   }
-  function isRight(input) {
-    if (!cur.tol) return numCorrect(input, cur.a);
+  function isRightOf(t, input) {
+    if (!t.tol) return numCorrect(input, t.a);
     const x = parseNum(input);
-    return Number.isFinite(x) && String(cur.a).split(";").some(alt => Math.abs(x - parseNum(alt)) <= cur.tol + 1e-9);
+    return Number.isFinite(x) && String(t.a).split(";").some(alt => Math.abs(x - parseNum(alt)) <= t.tol + 1e-9);
   }
-  function answer(ok, btn, input, btnIndex, val) {
-    if (ok) {
-      if (wrong) {
-        fbEl.textContent = "Richtig! Diesmal ohne Punkte, weil die Aufgabe vorher falsch war.";
-        fbEl.className = "feedback ok";
-        say("Gut, dass du drangeblieben bist – beim nächsten Mal klappt es auf Anhieb.");
-        next(); return;
+  // Punkte für eine richtig gelöste (Teil-)Aufgabe vergeben und motivierendes Feedback erzeugen
+  function award(t, st) {
+    if (st.wrong) {
+      say("Gut, dass du drangeblieben bist – beim nächsten Mal klappt es auf Anhieb.");
+      return "Richtig! Diesmal ohne Punkte, weil die Aufgabe vorher falsch war.";
+    }
+    const base = worthOf(st), noHelp = st.tips === 0;
+    streak = noHelp ? streak + 1 : 0;
+    const bonus = noHelp && base > 0 && streak >= STREAK_FROM ? Math.ceil(base * STREAK_BONUS_RATE) : 0;   // Serienbonus: +20 % der Aufgabenpunkte
+    score += base + bonus; solved++; topicPts += base + bonus;
+    if (st.meta.easy) easyPts += base;
+    const kind = kindOf(t), lines = [];
+    record(noHelp, t);
+    session.pts += base + bonus;
+    if (base + bonus === 0) { /* Limit erreicht – kein Lob für Punkte, die es nicht gibt */ }
+    else if (noHelp && shaky.has(kind)) { lines.push("💪 Diesmal hat's geklappt – genau dieser Aufgabentyp ging vorhin noch schief."); shaky.delete(kind); }
+    else if (!noHelp) lines.push("Mit Tipp gelöst – beim nächsten Mal schaffst du es vielleicht ohne.");
+    else lines.push(pickOne(st.meta.pts >= 15 ? PRAISE_HARD : PRAISE));
+    if ([5, 10, 15, 20, 30, 40, 50].includes(streak)) lines.push(`🔥 ${streak} richtige in Folge!`);
+    else if (bestBefore >= 3 && streak === bestBefore + 1) lines.push(`⭐ Neuer persönlicher Rekord: ${streak} richtige in Folge (bisher ${bestBefore})!`);
+    if (streak > best) { best = streak; lsSet(bestKey, String(best)); }
+    const crossed = [50, 100, 250, 500, 1000, 2000, 5000].find(m => score - base - bonus < m && score >= m);
+    if (crossed) lines.push(`🎉 Über ${crossed} Punkte in diesem Paket!`);
+    say(...lines);
+    const capNow = easyPts >= EASY_CAP && !wasCapped;
+    if (capNow) wasCapped = true;
+    upd(); persist();
+    maybeSuggest(capNow ? "cap" : "sure");
+    return base + bonus > 0
+      ? `Richtig! +${base + bonus}` + (bonus ? " (inkl. Serienbonus)" : "") + (st.tips ? ` (mit ${st.tips} Tipp${st.tips > 1 ? "s" : ""})` : "")
+      : "Richtig! (keine Punkte – Limit für leichte Aufgaben erreicht)";
+  }
+
+  /* Eine (Teil-)Aufgabe mit eigener Eingabe, eigenen Tipps, eigener Prüfung und eigenen Punkten */
+  function buildPart(t, label, multi, onDone) {
+    const st = { meta: taskMeta(t), wrong: false, tips: 0, done: false };
+    const metaRow = h("div", { class: "task-meta" }), tipBox = h("div", {}), ans = h("div", {});
+    const fb = h("div", { class: "feedback" }), help = h("div", {});
+    function drawMeta() {
+      if (st.done) return metaRow.replaceChildren();
+      const lvl = st.meta.pts <= 5 ? "leicht" : st.meta.pts <= 10 ? "mittel" : "schwer";
+      const w = worthOf(st);
+      const status = st.wrong ? "keine Punkte mehr (vorher falsch beantwortet)"
+        : st.meta.easy && capLeftOf(st) === 0 ? `keine Punkte – das Limit von ${EASY_CAP} Punkten für leichte Aufgaben ist erreicht`
+        : `${w} ${w === 1 ? "Punkt" : "Punkte"}`;
+      const tipBtn = st.tips < st.meta.tips.length
+        ? h("button", { class: "secondary small", onclick: showTip }, w > 0 ? `💡 Tipp (−${Math.min(tipCostOf(st), w)} Punkte)` : "💡 Tipp")
+        : null;
+      metaRow.replaceChildren(...[h("span", { class: "tag" }, lvl), h("span", { class: "hint" }, (multi ? "Teil " + label + ": " : "Diese Aufgabe: ") + status), tipBtn].filter(Boolean));
+    }
+    function showTip() {
+      st.tips++;
+      tipBox.append(h("div", { class: "msg tip" }, h("b", {}, `Tipp ${st.tips}: `), mathText(st.meta.tips[st.tips - 1])));
+      drawMeta();
+    }
+    function close(node, cls) {   // Teilaufgabe abschließen
+      st.done = true;
+      if (multi) {
+        fb.replaceChildren(...node); fb.className = "feedback " + cls;
+        ans.querySelectorAll("input, button").forEach(e => { e.disabled = true; });
+        help.replaceChildren(); drawMeta(); onDone();
+      } else {
+        fbEl.replaceChildren(...node); fbEl.className = "feedback " + cls;
+        next();
       }
-      const base = worth(), noHelp = tipsUsed === 0;
-      streak = noHelp ? streak + 1 : 0;
-      const bonus = noHelp && base > 0 && streak >= STREAK_FROM ? Math.ceil(base * STREAK_BONUS_RATE) : 0;   // Serienbonus: +20 % der Aufgabenpunkte
-      score += base + bonus; solved++; topicPts += base + bonus;
-      if (meta.easy) easyPts += base;
-      fbEl.textContent = base + bonus > 0
-        ? `Richtig! +${base + bonus}` + (bonus ? " (inkl. Serienbonus)" : "") + (tipsUsed ? ` (mit ${tipsUsed} Tipp${tipsUsed > 1 ? "s" : ""})` : "")
-        : "Richtig! (keine Punkte – Limit für leichte Aufgaben erreicht)";
-      fbEl.className = "feedback ok";
-      // motivierendes Feedback
-      const kind = kindOf(cur), lines = [];
-      record(noHelp, cur);
-      session.pts += base + bonus;
-      if (base + bonus === 0) { /* Limit erreicht – kein Lob für Punkte, die es nicht gibt */ }
-      else if (noHelp && shaky.has(kind)) { lines.push("💪 Diesmal hat's geklappt – genau dieser Aufgabentyp ging vorhin noch schief."); shaky.delete(kind); }
-      else if (!noHelp) lines.push("Mit Tipp gelöst – beim nächsten Mal schaffst du es vielleicht ohne.");
-      else lines.push(pickOne(meta.pts >= 15 ? PRAISE_HARD : PRAISE));
-      if ([5, 10, 15, 20, 30, 40, 50].includes(streak)) lines.push(`🔥 ${streak} richtige in Folge!`);
-      else if (bestBefore >= 3 && streak === bestBefore + 1) lines.push(`⭐ Neuer persönlicher Rekord: ${streak} richtige in Folge (bisher ${bestBefore})!`);
-      if (streak > best) { best = streak; lsSet(bestKey, String(best)); }
-      const crossed = [50, 100, 250, 500, 1000, 2000, 5000].find(m => score - base - bonus < m && score >= m);
-      if (crossed) lines.push(`🎉 Über ${crossed} Punkte in diesem Paket!`);
-      say(...lines);
-      const capNow = easyPts >= EASY_CAP && !wasCapped;
-      if (capNow) wasCapped = true;
-      upd(); persist(); next();
-      maybeSuggest(capNow ? "cap" : "sure");
-    } else {
-      if (!wrong) { record(false, cur); shaky.add(kindOf(cur)); say(); }
-      if (!wrong) { wrong = true; const had = streak; streak = 0; upd(); if (had) persist(); }
-      fbEl.textContent = "Leider falsch. Versuch es nochmal – für diese Aufgabe gibt es aber keine Punkte mehr.";
-      fbEl.className = "feedback bad";
-      const text = explain(input, btnIndex, val);
-      helpEl.replaceChildren(...(text ? [h("div", { class: "msg help" }, h("b", {}, "Hilfe: "), mathText(text))] : []));
+    }
+    function answer(ok, btn, input, btnIndex, val) {
+      if (st.done) return;
+      if (ok) return close([award(t, st)], "ok");
+      if (!st.wrong) {
+        record(false, t); shaky.add(kindOf(t)); say();
+        st.wrong = true; const had = streak; streak = 0; upd(); if (had) persist();
+      }
+      fb.textContent = "Leider falsch. Versuch es nochmal – für diese Aufgabe gibt es aber keine Punkte mehr.";
+      fb.className = "feedback bad";
+      const text = explainOf(t, st, input, btnIndex, val);
+      help.replaceChildren(...(text ? [h("div", { class: "msg help" }, h("b", {}, "Hilfe: "), mathText(text))] : []));
       if (btn) { btn.disabled = true; btn.classList.add("wrong"); }
       drawMeta();
     }
-  }
-  function skip() {
-    if (!wrong) record(false, cur);
-    shaky.add(kindOf(cur)); say();
-    const had = streak; streak = 0;
-    fbEl.replaceChildren("Lösung der letzten Aufgabe: ", mathText(solutionText()));
-    fbEl.className = "feedback";
-    upd(); if (had) persist();
-    next();
-  }
-  function showTask() {
-    qEl.replaceChildren(mathText(cur.q));
-    qEl.classList.toggle("long", String(cur.q).length > 40);
-    graphEl.replaceChildren();
-    if (cur.graph) graphEl.append(h("div", { class: "graph" }, graphSvg(cur.graph, false)));
-    if (cur.figure === "quader") graphEl.append(h("div", { class: "graph" }, quaderSvg()));
-    if (cur.graphs) graphEl.append(h("div", { class: "graph-grid" },
-      cur.graphs.map(g => h("figure", {}, graphSvg(g.spec, true), h("figcaption", {}, g.label)))));
-    tipEl.replaceChildren(); helpEl.replaceChildren();
-    drawMeta();
-    const skipBtn = h("button", { class: "secondary", onclick: skip }, "Überspringen");
-    if (cur.type === "mc") {
-      const order = cur.keepOrder ? cur.opts.map((_, i) => i) : shuffle(cur.opts.map((_, i) => i));
-      ansEl.replaceChildren(
-        h("div", { class: "mc" }, order.map(i => h("button", { onclick: ev => answer(i === Number(cur.correct), ev.currentTarget, null, i) }, mathText(cur.opts[i])))),
+    function skip() {
+      if (st.done) return;
+      if (!st.wrong) record(false, t);
+      shaky.add(kindOf(t)); say();
+      const had = streak; streak = 0; upd(); if (had) persist();
+      close([multi ? "Lösung: " : "Lösung der letzten Aufgabe: ", mathText(solutionOf(t))], "");
+    }
+    const skipBtn = h("button", { class: "secondary", onclick: skip }, multi ? "Lösung zeigen" : "Überspringen");
+    if (t.type === "mc") {
+      const order = t.keepOrder ? t.opts.map((_, i) => i) : shuffle(t.opts.map((_, i) => i));
+      ans.replaceChildren(
+        h("div", { class: "mc" }, order.map(i => h("button", { onclick: ev => answer(i === Number(t.correct), ev.currentTarget, null, i) }, mathText(t.opts[i])))),
         h("div", { class: "row" }, skipBtn));
     } else {
-      const kind = cur.type === "expr" && cur.eq ? "eq" : cur.type;
-      const v0 = cur.v || "x";
-      const placeholder = { num: "Deine Antwort", expr: cur.v === "h" ? "Term mit h, z. B. 3 + 2h" : "f'(x) = …", eq: "y = …", list: "z. B. −3; 3",
-        tuple: cur.kind === "vec" ? "(… | … | …)" : cur.vals?.length === 2 ? "P(… | …)" : "P(… | … | …)" }[kind] || "Deine Antwort";
+      const kind = t.type === "expr" && t.eq ? "eq" : t.type;
+      const v0 = t.v || "x";
+      const placeholder = { num: "Deine Antwort", expr: t.v === "h" ? "Term mit h, z. B. 3 + 2h" : "f'(x) = …", eq: "y = …", list: "z. B. −3; 3",
+        tuple: t.kind === "vec" ? "(… | … | …)" : t.vals?.length === 2 ? "P(… | …)" : "P(… | … | …)" }[kind] || "Deine Antwort";
       const inp = h("input", { type: "text", inputmode: kind === "num" ? "decimal" : "text", autocomplete: "off", autocorrect: "off",
         autocapitalize: "off", spellcheck: "false", placeholder, class: "answer-input" });
       const preview = h("div", { class: "preview" });
       const read = v => {   // Eingabe lesen – Fehler beim Lesen kosten keine Punkte
         try {
-          if (cur.type === "expr") { const g = parseMath(v, [v0]); return { ok: sameFn(g, cur.f, cur.pos), val: g, show: prettyMath(v.includes("=") ? v : v) }; }
-          if (cur.type === "list") {
+          if (t.type === "expr") { const g = parseMath(v, [v0]); return { ok: sameFn(g, t.f, t.pos), val: g, show: prettyMath(v) }; }
+          if (t.type === "list") {
             const xs = parseNumList(v);
-            if (cur.vals.length > 1 && xs.length === 1 && /,\s/.test(v)) return { err: "Trenne mehrere Lösungen mit Semikolon (;), z. B. −3; 3." };
-            return { ok: sameSet(xs, cur.vals, cur.tol), val: xs, show: xs.map(fmtNum).join("; ") };
+            if (t.vals.length > 1 && xs.length === 1 && /,\s/.test(v)) return { err: "Trenne mehrere Lösungen mit Semikolon (;), z. B. −3; 3." };
+            return { ok: sameSet(xs, t.vals, t.tol), val: xs, show: xs.map(fmtNum).join("; ") };
           }
-          if (cur.type === "tuple") { const t = parseTuple(v, cur.vals.length); return { ok: cur.check ? cur.check(t) : sameVec(t, cur.vals, cur.tol), val: t, show: `(${t.map(fmtNum).join(" | ")})` }; }
-          return { ok: isRight(v) };
+          if (t.type === "tuple") { const p = parseTuple(v, t.vals.length); return { ok: t.check ? t.check(p) : sameVec(p, t.vals, t.tol), val: p, show: `(${p.map(fmtNum).join(" | ")})` }; }
+          return { ok: isRightOf(t, v) };
         } catch (e) { return { err: e.message }; }
       };
       const showPreview = () => {
@@ -1691,14 +1692,55 @@ async function play(pkgId, topicId, carry) {
         const a = inp.selectionStart ?? inp.value.length, b = inp.selectionEnd ?? inp.value.length;
         inp.setRangeText(txt, a, b, "end"); inp.focus(); showPreview();
       };
-      ansEl.replaceChildren(...[
-        h("div", { class: "hint input-hint" }, kind === "tuple" && cur.vals?.length === 2 ? "Punkt eingeben: (x | y), z. B. (2 | −3)." : (INPUT_HINT[kind] || INPUT_HINT.num)),
+      ans.replaceChildren(...[
+        h("div", { class: "hint input-hint" }, kind === "tuple" && t.vals?.length === 2 ? "Punkt eingeben: (x | y), z. B. (2 | −3)." : (INPUT_HINT[kind] || INPUT_HINT.num)),
         inp,
         keys.length ? h("div", { class: "keys" }, keys.map(k => h("button", { class: "secondary small key", type: "button", onmousedown: e => e.preventDefault(), onclick: () => insert(k) }, k))) : null,
         preview,
         h("div", { class: "row" }, h("button", { onclick: check }, "Prüfen"), skipBtn)].filter(Boolean));
-      if (!cur.graph) inp.focus();
     }
+    drawMeta();
+    const el = h("div", { class: multi ? "part" : "" },
+      multi ? h("div", { class: "part-q" }, h("b", {}, `${label}) `), mathText(t.q)) : null,
+      metaRow, tipBox, ans, fb, help);
+    el._st = st; el._task = t;
+    return el;
+  }
+
+  function showTask() {
+    const multi = Array.isArray(cur.parts);
+    const text = multi ? cur.intro : cur.q;
+    qEl.replaceChildren(mathText(text));
+    qEl.classList.toggle("long", String(text).length > 40);
+    graphEl.replaceChildren();
+    if (cur.graph) graphEl.append(h("div", { class: "graph" }, graphSvg(cur.graph, false)));
+    if (cur.figure === "quader") graphEl.append(h("div", { class: "graph" }, quaderSvg()));
+    if (cur.graphs) graphEl.append(h("div", { class: "graph-grid" },
+      cur.graphs.map(g => h("figure", {}, graphSvg(g.spec, true), h("figcaption", {}, g.label)))));
+    guideEl.hidden = true;
+    const parts = multi ? cur.parts : [cur];
+    let open = parts.length;
+    const nextRow = h("div", { class: "row" });
+    const onDone = () => {
+      if (--open > 0) return;
+      skipAllRow.replaceChildren();
+      const b = h("button", { onclick: next }, "Nächste Aufgabe →");
+      nextRow.replaceChildren(b); b.focus();
+    };
+    const els = parts.map((p, i) => buildPart(p, "abcdefgh"[i], multi, onDone));
+    const skipAllRow = h("div", { class: "row" }, multi ? h("button", { class: "secondary", onclick: () => {
+      els.forEach(e => { if (!e._st.done && !e._st.wrong) { record(false, e._task); shaky.add(kindOf(e._task)); } });
+      const had = streak; streak = 0; upd(); if (had) persist(); say();
+      fbEl.replaceChildren("Aufgabe übersprungen."); fbEl.className = "feedback";
+      next();
+    } }, "Ganze Aufgabe überspringen") : null);
+    const hasInput = parts.some(p => p.type !== "mc");
+    partsEl.replaceChildren(...[
+      hasInput ? h("div", { class: "row tools" }, h("button", { class: "secondary small", onclick: () => { guideEl.hidden = !guideEl.hidden; } }, "ℹ️ Eingabehilfe")) : null,
+      ...els, skipAllRow, nextRow].filter(Boolean));
+    if (multi) { fbEl.replaceChildren(); praiseEl.replaceChildren(); }
+    const first = partsEl.querySelector("input.answer-input");
+    if (first && !cur.graph && !cur.figure) first.focus();
   }
 
   // Klassenduell nur anzeigen, wenn die Lehrkraft es für Schüler*innen sichtbar geschaltet hat
@@ -1708,7 +1750,7 @@ async function play(pkgId, topicId, carry) {
   render(h("div", { class: "grid" },
     h("section", { class: "card" },
       h("div", { class: "topbar" }, h("h2", {}, topic ? `${pkg.title} · ${topic.title}` : pkg.title), back()),
-      qEl, graphEl, metaEl, guideEl, tipEl, ansEl, fbEl, praiseEl, rankEl, suggestEl, helpEl,
+      qEl, graphEl, guideEl, partsEl, fbEl, praiseEl, rankEl, suggestEl,
       h("div", { class: "stats" },
         h("div", {}, sScore, h("span", {}, "Punkte")),
         h("div", {}, sStreak, h("span", {}, "Serie")),
