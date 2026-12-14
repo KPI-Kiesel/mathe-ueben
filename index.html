@@ -50,6 +50,11 @@
   .pkg-desc { grid-column: 1; color: var(--muted); font-weight: 400; font-size: .9rem; }
   .pkg-pts { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--accent); }
   .task { font-size: 2rem; font-weight: 700; text-align: center; margin: 22px 0; line-height: 1.35; }
+  .task { white-space: pre-line; }
+  .task.long { font-size: 1.3rem; font-weight: 600; text-align: left; }
+  .mc button { white-space: normal; }
+  .vec { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.15;
+         padding: 0 .45em; margin: .15em .2em; border-left: 2px solid currentColor; border-right: 2px solid currentColor; border-radius: .8em / 2em; }
   .feedback { min-height: 1.6em; text-align: center; font-weight: 600; font-size: 1.05rem; margin-top: 10px; }
   .feedback.ok { color: var(--ok); } .feedback.bad { color: var(--bad); }
   .mc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -87,6 +92,29 @@
   .task-head { display: flex; justify-content: space-between; align-items: center; }
   .opt-row { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
   .opt-row input[type=radio] { width: 22px; height: 22px; flex: none; }
+  .task-meta { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 4px 0 12px; }
+  .msg.tip { background: #fff7e0; color: #5c4400; }
+  .msg.help { background: #fdeaea; color: #6e1d1d; }
+  .graph { margin: 6px 0 14px; overflow-x: auto; }
+  .plot { display: block; margin: 0 auto; max-width: 100%; height: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+  .plot .grid { stroke: #dde2ec; stroke-width: 1; }
+  .plot .grid2 { stroke: #eef1f6; stroke-width: 1; }
+  .plot .axis { stroke: #4b5468; stroke-width: 1.6; }
+  .plot .curve { fill: none; stroke: var(--accent); stroke-width: 2.6; }
+  .plot.small .curve { stroke-width: 2; }
+  .plot text { font-size: 12px; fill: #5b6478; font-family: inherit; }
+  .plot .axlabel, .plot .fname { font-size: 15px; font-style: italic; fill: #1d2433; font-weight: 600; }
+  .plot .fname { fill: var(--accent); }
+  .plot .tick-s { font-size: 9px; }
+  .plot .mark { fill: #d64545; }
+  .plot .mlabel { font-size: 15px; font-weight: 700; fill: #d64545; }
+  .graph-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .graph-grid figure { margin: 0; text-align: center; }
+  .graph-grid figcaption { font-weight: 700; margin-top: 4px; }
+  .praise { text-align: center; color: var(--ok); font-size: .95rem; margin-top: 4px; }
+  .praise div { margin-top: 2px; }
+  .praise.rank { color: var(--accent); font-weight: 600; }
+  .msg.suggest .row { margin-top: 8px; }
   .duel-row { padding: 8px 6px; border-radius: 8px; }
   .duel-row.me { background: #eef4ff; }
   .duel-head { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; }
@@ -115,8 +143,7 @@
    Klassen · Übungspakete · Spielstand pro Paket · Spitzname + PIN · Lehrerbereich
    ====================================================================== */
 const SDK = "10.12.2";
-const POINTS_CORRECT = 10;   // Punkte pro richtiger Antwort
-const STREAK_BONUS = 5;      // Zusatzpunkte ...
+const STREAK_BONUS_RATE = 0.2; // Serienbonus: +20 % der Punkte ...
 const STREAK_FROM = 3;       // ... ab so vielen richtigen Antworten in Folge
 
 /* ---------- Eingebaute Zufalls-Pakete (werden später um echte Themen ergänzt) ---------- */
@@ -134,6 +161,587 @@ const GENERATORS = {
     }
   }
 };
+
+/* ======================================================================
+   Paket-Reihe K0 · Klassenarbeit 2
+   Differenzialrechnung (Kap. 2) und Punkte/Vektoren im Raum (Kap. 3.1)
+   Jede Aufgabe wird zufällig neu erzeugt. Die IDs (ka2k0_…) bitte nie ändern – daran hängen die Ranglisten.
+   Aufgabenfelder: pts (Punkte), easy (zählt zum Limit für leichte Aufgaben), tips (Tipps auf Abruf),
+   help (Hilfe bei falscher Antwort), diag (typische falsche Ergebnisse → gezielte Hilfe),
+   why (Erklärung zu falschen Auswahlantworten), tol (erlaubte Abweichung), graph/graphs (Funktionsgraphen).
+   ====================================================================== */
+const K0KA2 = (() => {
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const nz = (a, b) => { let x; do x = rnd(a, b); while (x === 0); return x; };
+  const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
+  const F = (n, d = 1) => { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d); return { n: n / g, d: d / g }; };
+  const fm = (a, b) => F(a.n * b.n, a.d * b.d);
+  const fa = (a, b) => F(a.n * b.d + b.n * a.d, a.d * b.d);
+  const fneg = a => F(-a.n, a.d);
+  const fv = a => a.n / a.d;
+  const fpow = (x, e) => e >= 0 ? F(x ** e) : F(1, x ** -e);
+
+  const MINUS = "−";
+  const r4 = x => Math.round(x * 10000) / 10000;
+  const num = x => (r4(x) < 0 ? MINUS : "") + String(Math.abs(r4(x))).replace(".", ",");
+  const ans = x => String(r4(x)).replace(".", ",");
+  const ans2 = x => (Math.round(x * 100) / 100).toFixed(2).replace(".", ",");
+  const ans1 = x => (Math.round(x * 10) / 10).toFixed(1).replace(".", ",");
+  const terminates = v => Math.abs(v * 100 - Math.round(v * 100)) < 1e-9;
+  const fAns = f => f.d === 1 ? String(f.n) : terminates(fv(f)) ? ans(fv(f)) : `${f.n}/${f.d}; ${ans2(fv(f))}`;
+  const decDen = d => [2, 4, 5].includes(d);
+  const fAbsStr = f => f.d === 1 ? String(Math.abs(f.n)) : decDen(f.d) ? num(Math.abs(fv(f))) : `${Math.abs(f.n)}/${f.d}`;
+
+  /* Terme: {k:"pow", c, e, show?} | {k:"sqrt", c} = c·√x | {k:"isqrt", c} = c/√x */
+  function termAbs(t, v) {
+    const a = fAbsStr(t.c), one = Math.abs(t.c.n) === t.c.d;
+    const coef = one ? "" : (t.c.d !== 1 && !decDen(t.c.d) ? `(${a})` : a);
+    if (t.k === "sqrt") return `${coef}√${v}`;
+    if (t.k === "isqrt") return t.c.d === 1 ? `${Math.abs(t.c.n)}/√${v}` : `${Math.abs(t.c.n)}/(${t.c.d}√${v})`;
+    if (t.e === 0) return a;
+    if (t.e === 1) return `${coef}${v}`;
+    if (t.e > 1) return `${coef}${v}^${t.e}`;
+    if (t.show === "exp") return `${coef}${v}^{${MINUS}${-t.e}}`;
+    const den = t.e === -1 ? v : `${v}^${-t.e}`;
+    return t.c.d === 1 ? `${Math.abs(t.c.n)}/${den}` : `${Math.abs(t.c.n)}/(${t.c.d}${den})`;
+  }
+  function poly(terms, v = "x") {
+    const ts = terms.filter(t => t && t.c.n !== 0);
+    if (!ts.length) return "0";
+    return ts.map((t, i) => {
+      const neg = t.c.n < 0, s = termAbs(t, v);
+      return i === 0 ? (neg ? MINUS : "") + s : (neg ? ` ${MINUS} ` : " + ") + s;
+    }).join("");
+  }
+  const deriv = t => t.k === "sqrt" ? { k: "isqrt", c: fm(t.c, F(1, 2)) } : { k: "pow", c: fm(t.c, F(t.e)), e: t.e - 1, show: t.show };
+  const derivAll = T => T.map(deriv).filter(t => t.c.n !== 0);
+  function evalT(t, x) {
+    if (t.k === "pow") return fm(t.c, fpow(x, t.e));
+    const r = Math.round(Math.sqrt(x));
+    return t.k === "sqrt" ? fm(t.c, F(r)) : fm(t.c, F(1, r));
+  }
+  const evalP = (T, x) => T.reduce((s, t) => fa(s, evalT(t, x)), F(0));
+  const P = (c, e) => ({ k: "pow", c: F(c), e });
+  const line = (m, b) => "y = " + poly([{ k: "pow", c: m, e: 1 }, { k: "pow", c: b, e: 0 }]);
+  const fx = T => `f(x) = ${poly(T)}`;
+  /* Auswahlaufgabe: others = ["Text", …] oder [["Text", "Erklärung, warum falsch"], …] */
+  const mc = (q, correct, others, o = {}) => {
+    const opts = [correct], why = {};
+    for (const x of others) {
+      if (!x) continue;
+      const [s, w] = Array.isArray(x) ? x : [x, null];
+      if (s && !opts.includes(s) && opts.length < 4) { opts.push(s); if (w) why[s] = w; }
+    }
+    return { type: "mc", q, opts, correct: 0, why, ...o };
+  };
+  const numTask = (q, a, o = {}) => ({ type: "num", q, a, ...o });
+  const diagList = (correct, list, tol = 1e-6) => list.filter(([v]) => Number.isFinite(v) && Math.abs(v - correct) > tol + 0.02);
+
+  function intPoly(deg) {
+    if (deg === 2) return [P(nz(-4, 4), 2), P(rnd(-6, 6), 1), P(rnd(-6, 6), 0)];
+    return [P(nz(-2, 2), 3), P(rnd(-3, 3), 2), P(rnd(-5, 5), 1), P(rnd(-5, 5), 0)];
+  }
+
+  const HELP_REGELN = "Ableitungsregeln: (x^n)' = n · x^{n−1}; ein Faktor bleibt stehen; eine Konstante fällt weg; Summen gliedweise ableiten. " +
+    "1/x^n = x^{−n}, also (x^{−n})' = −n · x^{−n−1}. (√x)' = 1/(2√x).";
+
+  /* ---------- 1 Ableitungsregeln ---------- */
+  function randPoly(level) {
+    const exps = shuffle([2, 3, 4, 5, 6, 7]).slice(0, rnd(1, 2)).sort((a, b) => b - a);
+    const T = exps.map(e => P(nz(-9, 9), e));
+    if (Math.random() < .7) T.push({ k: "pow", c: Math.random() < .3 ? F(nz(-9, 9), 2) : F(nz(-9, 9)), e: 1 });
+    if (Math.random() < .6) T.push(P(nz(-9, 9), 0));
+    if (level >= 1 && Math.random() < .6) T[0].c = F(nz(-4, 4), pick([2, 3, 4, 5, 9]));
+    if (level >= 2) {
+      const r = Math.random();
+      if (r < .4) T.splice(rnd(1, T.length), 0, P(nz(-9, 9), -rnd(1, 5)));
+      else if (r < .7) T.push({ k: "sqrt", c: F(pick([1, 1, 2, 3, -1, 4])) });
+      else { const e = rnd(2, 7); T.length = 0; T.push({ k: "pow", c: F(1), e: -e, show: "exp" }, P(pick([1, -1]), e)); }
+    }
+    return T;
+  }
+  const special = T => T.some(t => t.k === "sqrt" || (t.k === "pow" && (t.e < 0 || t.c.d !== 1)));
+  function regelTips(T) {
+    const tips = [];
+    if (T.some(t => t.k === "pow" && t.e < 0 && t.show !== "exp")) tips.push("Schreibe Brüche wie 4/x^3 zuerst als Potenz: 4x^{−3}. Dann gilt die Potenzregel.");
+    if (T.some(t => t.k === "sqrt")) tips.push("(√x)' = 1/(2√x). Ein Faktor davor bleibt stehen: (3√x)' = 3/(2√x).");
+    if (T.some(t => t.k === "pow" && t.e < 0)) tips.push("Bei negativen Hochzahlen wird die Hochzahl beim Ableiten noch kleiner: (x^{−4})' = −4x^{−5}.");
+    tips.push("Leite jeden Summanden einzeln ab: Hochzahl als Faktor nach vorne, Hochzahl um 1 verringern, Konstanten fallen weg.");
+    return tips;
+  }
+  function derivMC(T) {
+    const D = T.map(deriv), correct = poly(D);
+    const muts = [
+      [i => T[i].k === "pow" && ![0, 1].includes(T[i].e) ? { ...D[i], c: T[i].c } : null, "Die Hochzahl muss als Faktor nach vorne: (x^n)' = n · x^{n−1}."],
+      [i => T[i].k === "pow" && T[i].e !== 0 ? { ...D[i], e: T[i].e } : null, "Beim Ableiten wird die Hochzahl um 1 kleiner."],
+      [i => T[i].k === "pow" && T[i].e < 0 ? { ...D[i], e: T[i].e + 1 } : null, "Bei negativen Hochzahlen: −4 − 1 = −5. Die Hochzahl wird kleiner, nicht größer."],
+      [i => T[i].k === "pow" && T[i].e === 0 ? { ...T[i] } : null, "Eine Konstante (Zahl ohne x) fällt beim Ableiten weg."],
+      [i => T[i].k === "sqrt" ? { k: "isqrt", c: T[i].c } : null, "(√x)' = 1/(2√x) – der Faktor 1/2 fehlt."],
+      [i => T[i].k === "sqrt" ? { k: "sqrt", c: fm(T[i].c, F(1, 2)) } : null, "(√x)' = 1/(2√x), das √x muss in den Nenner."],
+      [i => D[i].c.n !== 0 ? { ...D[i], c: fneg(D[i].c) } : null, "Achte auf die Vorzeichen."]
+    ];
+    const opts = [];
+    for (let g = 0; g < 300 && opts.length < 3; g++) {
+      const D2 = D.slice(); let why = null;
+      const n = Math.random() < .3 ? 2 : 1;
+      for (let j = 0; j < n; j++) { const i = rnd(0, T.length - 1), [fn, w] = pick(muts), m = fn(i); if (m) { D2[i] = m; why = why || w; } }
+      if (!why) continue;
+      const s = poly(D2);
+      if (s !== correct && !opts.some(o => o[0] === s)) opts.push([s, why]);
+    }
+    const hard = special(T);
+    return mc(`Bestimme die Ableitungsfunktion f'(x).\n${fx(T)}`, correct, opts,
+      { pts: hard ? 10 : 5, easy: !hard, tips: hard ? regelTips(T).slice(0, 2) : [], help: HELP_REGELN });
+  }
+  function regeln() {
+    const T = randPoly(rnd(0, 2));
+    if (Math.random() < .45) return derivMC(T);
+    const hasSqrt = T.some(t => t.k === "sqrt"), hasNeg = T.some(t => t.k === "pow" && t.e < 0);
+    const x0 = hasSqrt ? pick([1, 4]) : pick(hasNeg ? [-2, -1, 1, 2] : [-2, -1, 0, 1, 2]);
+    const q = pick([
+      `Berechne f'(${num(x0)}).`,
+      `Bestimme die Steigung des Graphen von f an der Stelle ${num(x0)}.`,
+      `Bestimme die Steigung der Tangente an den Graphen von f im Punkt P(${num(x0)} | f(${num(x0)})).`
+    ]);
+    const correct = fv(evalP(derivAll(T), x0));
+    const safe = (fn) => { try { const terms = T.map(fn).filter(Boolean); return fv(evalP(terms, x0)); } catch { return NaN; } };
+    const diag = diagList(correct, [
+      [fv(evalP(T, x0)), `Das ist der Funktionswert f(${num(x0)}). Gesucht ist die Steigung: erst f'(x) bilden, dann ${num(x0)} einsetzen.`],
+      [safe(t => t.k === "pow" ? (t.e === 0 ? null : { k: "pow", c: t.c, e: t.e - 1 }) : { k: "isqrt", c: t.c }), "Hast du die Hochzahl als Faktor vergessen? (x^n)' = n · x^{n−1}."],
+      [safe(t => t.k === "pow" ? (t.e === 0 ? null : { k: "pow", c: fm(t.c, F(t.e)), e: t.e }) : deriv(t)), "Hast du die Hochzahl nicht um 1 verringert? (x^n)' = n · x^{n−1}."],
+      [safe(t => t.k === "pow" && t.e === 0 ? t : deriv(t)), "Eine Konstante fällt beim Ableiten weg."],
+      [-correct, "Vorzeichenfehler? Setze negative Zahlen in Klammern ein: (−2)^3 = −8, (−2)^2 = 4."]
+    ]);
+    const hard = special(T);
+    return numTask(`${q}\n${fx(T)}`, fAns(evalP(derivAll(T), x0)),
+      { pts: hard ? 10 : 5, easy: !hard, diag, help: HELP_REGELN, tips: [...(hard ? regelTips(T).slice(0, 1) : []), `Bilde zuerst f'(x) und setze dann x = ${num(x0)} ein.`] });
+  }
+
+  /* ---------- 2 Differenzenquotient & h-Methode ---------- */
+  const concepts = [
+    () => mc("Was beschreibt der Differenzenquotient von f im Intervall [a; b] geometrisch?",
+      "die Steigung der Sekante durch die Punkte (a | f(a)) und (b | f(b))",
+      [["die Steigung der Tangente im Punkt (a | f(a))", "Die Tangentensteigung ist die Ableitung. Der Differenzenquotient gehört zu zwei Punkten – also zur Sekante."],
+       ["den Funktionswert von f an der Stelle b", "Der Differenzenquotient ist eine Steigung, kein Funktionswert."], "den y-Achsenabschnitt der Sekante"], { pts: 5, easy: true }),
+    () => mc("Was beschreibt die Ableitung f'(x₀) geometrisch?",
+      "die Steigung der Tangente an den Graphen von f im Punkt (x₀ | f(x₀))",
+      [["die Steigung der Sekante zwischen zwei Punkten", "Das ist der Differenzenquotient. Die Ableitung gehört zu einem einzigen Punkt."], "den Funktionswert f(x₀)", "die Nullstelle der Tangente"], { pts: 5, easy: true }),
+    () => mc("Welcher Term ist der Differenzenquotient von f im Intervall [a; b]?",
+      "(f(b) − f(a)) / (b − a)", ["(f(b) + f(a)) / (b − a)", ["(b − a) / (f(b) − f(a))", "Steigung = Höhenunterschied durch Breite, also Δy/Δx."], "f(b) − f(a)"], { pts: 5, easy: true }),
+    () => mc("Welcher Ausdruck beschreibt die Ableitung f'(x₀)?",
+      "Grenzwert von (f(x₀ + h) − f(x₀)) / h für h → 0",
+      [["(f(x₀ + h) − f(x₀)) / h für h = 1", "Mit h = 1 erhältst du nur eine Sekantensteigung. Für die Ableitung muss h gegen 0 gehen."],
+       "Grenzwert von f(x₀ + h) − f(x₀) für h → 0", "Grenzwert von (f(x₀ + h) + f(x₀)) / h für h → 0"], { pts: 5, easy: true }),
+    () => mc("Wie heißt der Differenzenquotient im Sachzusammenhang?",
+      "mittlere (durchschnittliche) Änderungsrate", ["momentane Änderungsrate", "Anfangswert", "Steigungswinkel"], { pts: 5, easy: true }),
+    () => mc("Wie heißt die Ableitung im Sachzusammenhang?",
+      "momentane (lokale) Änderungsrate", ["mittlere Änderungsrate", "Gesamtänderung", "Durchschnittswert"], { pts: 5, easy: true })
+  ];
+  function diffq() {
+    const r = Math.random();
+    if (r < .4) {
+      const T = intPoly(pick([2, 2, 3])), a = rnd(-3, 2), b = a + rnd(1, 3);
+      const fb = evalP(T, b), fa_ = evalP(T, a), v = fm(fa(fb, fneg(fa_)), F(1, b - a));
+      const q = pick(["Berechne den Differenzenquotienten von f im Intervall", "Bestimme die mittlere Änderungsrate von f im Intervall"]);
+      return numTask(`${q} [${num(a)}; ${num(b)}].\n${fx(T)}`, fAns(v), {
+        pts: 10,
+        tips: [`Berechne zuerst f(${num(a)}) und f(${num(b)}).`, "Differenzenquotient = (f(b) − f(a)) / (b − a)"],
+        help: "Differenzenquotient = (f(b) − f(a)) / (b − a). Achte auf Klammern beim Einsetzen negativer Zahlen.",
+        diag: diagList(fv(v), [
+          [fv(fb) - fv(fa_), `Du hast noch nicht durch die Intervallbreite b − a = ${b - a} geteilt.`],
+          [-fv(v), "Reihenfolge prüfen: (f(b) − f(a)) / (b − a) – erst der rechte, dann der linke Wert."],
+          [(fv(fb) + fv(fa_)) / (b - a), "Im Zähler steht eine Differenz: f(b) − f(a)."]
+        ])
+      });
+    }
+    const c = nz(-4, 4), d = rnd(-5, 5), x0 = nz(-3, 3);
+    const T = [P(c, 2), P(d, 1)], k = 2 * c * x0 + d;
+    const X0 = num(x0);
+    const tips = [`Setze ein: f(${X0} + h) = ${num(c)}·(${X0} + h)^2 + ${num(d)}·(${X0} + h)`,
+      `Binomische Formel: (${X0} + h)^2 = ${num(x0 * x0)} + ${num(2 * x0)}h + h^2. Ziehe f(${X0}) ab, klammere h aus und kürze.`];
+    if (r < .7) {
+      const hs = (p, q) => poly([P(p, 0), P(q, 1)], "h");
+      return mc(`Für ${fx(T)} soll f'(${X0}) mit der h-Methode bestimmt werden.\nWelchen Term erhält man für (f(${X0} + h) − f(${X0})) / h nach dem Vereinfachen (h ≠ 0)?`,
+        hs(k, c), [
+          [hs(c * x0 + d, c), "Binomische Formel prüfen: (x₀ + h)^2 = x₀^2 + 2x₀h + h^2 – der Faktor 2 fehlt."],
+          [poly([P(k, 1), P(c, 2)], "h"), "Du hast vergessen, durch h zu teilen (h ausklammern und kürzen)."],
+          [hs(k, 2 * c), "Aus c·h^2 wird nach dem Kürzen durch h nur c·h."],
+          [hs(-k, c), "Vorzeichenfehler – achte auf das Minus vor f(x₀)."],
+          [hs(k, -c), "Vorzeichen beim h-Term prüfen."]
+        ], { pts: 10, tips, help: "h-Methode: f(x₀ + h) einsetzen, binomische Formel anwenden, f(x₀) abziehen, h ausklammern und kürzen." });
+    }
+    if (r < .85) return numTask(`Berechne f'(${X0}) mithilfe des Grenzwerts des Differenzenquotienten (h-Methode).\n${fx(T)}`, String(k), {
+      pts: 10, tips: [...tips, "Lass am Ende h gegen 0 gehen: Alle Summanden mit h fallen weg."],
+      help: "h-Methode: (f(x₀ + h) − f(x₀)) / h vereinfachen, dann h → 0.",
+      diag: diagList(k, [[k + c, "Du hast h = 1 eingesetzt. h muss gegen 0 gehen – der h-Term fällt weg."],
+        [c * x0 + d, "Binomische Formel prüfen: (x₀ + h)^2 = x₀^2 + 2x₀h + h^2."], [-k, "Vorzeichen prüfen."]])
+    });
+    return pick(concepts)();
+  }
+
+  /* ---------- 3 Tangente, Normale, Steigungswinkel ---------- */
+  function tangente() {
+    let T, x0, m, y0;
+    do { T = intPoly(pick([2, 2, 3])); x0 = rnd(-2, 2); m = evalP(derivAll(T), x0); y0 = evalP(T, x0); } while (m.n === 0);
+    const b = fa(y0, fneg(fm(m, F(x0))));
+    const X0 = num(x0), Pt = `P(${X0} | f(${X0}))`;
+    const n = F(-m.d, m.n), bn = fa(y0, fneg(fm(n, F(x0))));
+    const tTips = [`Berechne m = f'(${X0}) und f(${X0}).`, `Tangente: y = f'(x₀) · (x − x₀) + f(x₀). Hier: y = ${num(fv(m))} · (x − (${X0})) + ${num(fv(y0))}`];
+    const r = Math.random();
+    if (r < .3) return mc(`Bestimme die Gleichung der Tangente an den Graphen von f im Punkt ${Pt}.\n${fx(T)}`, line(m, b), [
+      [line(m, fa(y0, fm(m, F(x0)))), "Vorzeichenfehler beim y-Achsenabschnitt: b = f(x₀) − m · x₀."],
+      [line(m, y0), "Der y-Achsenabschnitt ist nicht einfach f(x₀). Setze P in y = mx + b ein und löse nach b auf."],
+      [line(m, fneg(b)), "Vorzeichen von b prüfen."],
+      [line(n, bn), "Das ist die Normale (Steigung −1/m), nicht die Tangente."],
+      [line(y0, b), "Die Steigung der Tangente ist f'(x₀), nicht f(x₀)."]
+    ], { pts: 10, tips: tTips, help: "Tangente: y = f'(x₀) · (x − x₀) + f(x₀)" });
+    if (r < .45) return numTask(`Die Tangente an den Graphen von f im Punkt ${Pt} hat die Gleichung y = mx + b. Bestimme b.\n${fx(T)}`, fAns(b), {
+      pts: 15, tips: tTips, help: "Setze m = f'(x₀) und den Punkt P(x₀ | f(x₀)) in y = mx + b ein und löse nach b auf.",
+      diag: diagList(fv(b), [[fv(y0) + fv(m) * x0, "Vorzeichenfehler: b = f(x₀) − m · x₀."], [fv(y0), "Das ist f(x₀). Der y-Achsenabschnitt b ergibt sich erst durch Einsetzen in y = mx + b."],
+        [fv(m), "Das ist die Steigung m. Gesucht ist der y-Achsenabschnitt b."], [-fv(b), "Vorzeichen prüfen."]])
+    });
+    const nTips = [`Steigung der Tangente: m = f'(${X0}) = ${num(fv(m))}.`, "Normalensteigung: m_N = −1/m. Dann P einsetzen: y = m_N · (x − x₀) + f(x₀)."];
+    if (r < .7) return mc(`Bestimme die Gleichung der Normalen an den Graphen von f im Punkt ${Pt}.\n${fx(T)}`, line(n, bn), [
+      [line(F(m.d, m.n), fa(y0, fneg(fm(F(m.d, m.n), F(x0))))), "Das Minus fehlt: m_N = −1/m."],
+      [line(m, b), "Das ist die Tangente. Die Normale steht senkrecht dazu: m_N = −1/m."],
+      [line(n, fa(y0, fm(n, F(x0)))), "Die Steigung stimmt, aber der y-Achsenabschnitt nicht: b = f(x₀) − m_N · x₀."],
+      [line(fneg(m), fa(y0, fm(m, F(x0)))), "Nur das Vorzeichen zu ändern reicht nicht – es muss der negative Kehrwert sein: −1/m."]
+    ], { pts: 15, tips: nTips, help: "Normale: Steigung m_N = −1/f'(x₀), Gleichung y = m_N · (x − x₀) + f(x₀)." });
+    if (r < .8) return numTask(`Bestimme die Steigung der Normalen an den Graphen von f im Punkt ${Pt}.\n${fx(T)}`, fAns(n), {
+      pts: 10, tips: nTips.slice(0, 1), help: "Normalensteigung: m_N = −1/f'(x₀).",
+      diag: diagList(fv(n), [[fv(m), "Das ist die Tangentensteigung. Die Normale hat die Steigung −1/m."], [-fv(n), "Das Minus fehlt: m_N = −1/m."], [-fv(m), "Es muss der negative Kehrwert sein: −1/m."]])
+    });
+    const alpha = Math.atan(fv(m)) * 180 / Math.PI;
+    return numTask(`Bestimme den Steigungswinkel α der Tangente an den Graphen von f im Punkt ${Pt} (in Grad, auf eine Nachkommastelle).\n${fx(T)}`,
+      alpha >= 0 ? ans1(alpha) : `${ans1(alpha)}; ${ans1(180 + alpha)}`, {
+        pts: 10, tips: [`Berechne zuerst m = f'(${X0}).`, "tan(α) = m, also α = tan^{−1}(m). Der Taschenrechner muss auf DEG (Grad) stehen."],
+        help: "tan(α) = f'(x₀) → α = tan^{−1}(f'(x₀)) – Taschenrechner auf DEG.",
+        diag: diagList(alpha, [[Math.atan(fv(m)), "Dein Taschenrechner steht auf RAD (Bogenmaß). Stelle ihn auf DEG (Grad) um!"],
+          [Math.atan(1 / fv(m)) * 180 / Math.PI, "Es gilt tan(α) = m, nicht 1/m."], [fv(m), "Das ist die Steigung m. Der Winkel ist α = tan^{−1}(m)."]])
+      });
+  }
+
+  /* ---------- 4 Typische Aufgaben ---------- */
+  function verkopft() {
+    const n = nz(-5, 9), N = num(n);
+    const bank = [
+      [`Bestimme die Ableitung von f an der Stelle ${N}.`, `f'(${N}) berechnen`],
+      [`Bestimme den Funktionswert von f an der Stelle ${N}.`, `f(${N}) berechnen`],
+      [`Bestimme die Steigung der Tangente an den Graphen von f im Punkt P(${N} | f(${N})).`, `f'(${N}) berechnen`],
+      [`Bestimme die Stelle, an der der Funktionswert von f gleich ${N} ist.`, `f(x) = ${N} lösen`],
+      [`Bestimme die Steigung des Graphen von f an der Stelle ${N}.`, `f'(${N}) berechnen`],
+      [`Bestimme die Punkte, in denen der Graph von f die Steigung ${N} hat.`, `f'(x) = ${N} lösen`],
+      [`Bestimme die Stellen, an denen der Graph von f eine waagerechte Tangente hat.`, `f'(x) = 0 lösen`],
+      [`Bestimme die Stelle, an der die Tangente an den Graphen von f parallel zur Geraden ${line(F(n), F(1))} ist.`, `f'(x) = ${N} lösen`]
+    ];
+    const meaning = {
+      [`f(${N}) berechnen`]: `f(${N}) ist der Funktionswert (y-Wert) an der Stelle ${N} – keine Steigung.`,
+      [`f'(${N}) berechnen`]: `f'(${N}) ist die Steigung an der Stelle ${N}.`,
+      [`f(x) = ${N} lösen`]: `Damit findest du die Stellen, an denen der Funktionswert ${N} ist.`,
+      [`f'(x) = ${N} lösen`]: `Damit findest du die Stellen, an denen die Steigung ${N} ist.`,
+      [`f'(x) = 0 lösen`]: "Damit findest du die Stellen mit waagerechter Tangente (Steigung 0)."
+    };
+    const [task, correct] = pick(bank);
+    const pool = shuffle(Object.keys(meaning)).filter(o => o !== correct).map(o => [o, "Passt nicht: " + meaning[o]]);
+    return mc(`Was musst du rechnen?\n${task}`, correct, pool, { pts: 5, easy: true,
+      help: "Steigung → Ableitung f'. Funktionswert → f. „An der Stelle …“ → Zahl einsetzen. „Bestimme die Stelle, an der …“ → Gleichung lösen." });
+  }
+  function typisch() {
+    const r = Math.random();
+    if (r < .2) return verkopft();
+    if (r < .35) {
+      const p = nz(-2, 2), k = rnd(1, 3), q = rnd(-6, 6), s = rnd(-5, 5), m = 3 * p * k * k + q;
+      const T = [P(p, 3), P(q, 1), P(s, 0)];
+      return mc(`An welchen Stellen hat der Graph von f die Steigung ${num(m)}?\n${fx(T)}`, `x = ${num(-k)} und x = ${num(k)}`, [
+        [`nur x = ${num(k)}`, "x^2 = … hat zwei Lösungen: an die negative Lösung denken!"],
+        [`x = ${num(-k * k)} und x = ${num(k * k)}`, "Du musst am Ende noch die Wurzel ziehen."],
+        [`x = ${num(-3 * k)} und x = ${num(3 * k)}`, "Stelle f'(x) = m sauber nach x^2 um."],
+        [`nur x = ${num(m)}`, `${num(m)} ist die Steigung, gesucht ist die Stelle x.`],
+        "an keiner Stelle"
+      ], { pts: 15, tips: ["Bilde f'(x) und setze f'(x) = " + num(m) + ".", "Löse nach x^2 auf und ziehe die Wurzel – es gibt zwei Lösungen (±)."], help: "Ansatz: f'(x) = m lösen." });
+    }
+    const a = nz(-4, 4), xs = rnd(-4, 4), c = rnd(-6, 6);
+    let b = rnd(-6, 6);
+    const kind = pick(["stelle", "punkt", "waagerecht", "parallel"]);
+    if (kind === "waagerecht") b = -2 * a * xs;
+    const T = [P(a, 2), P(b, 1), P(c, 0)], m = 2 * a * xs + b;
+    const fprime = `f'(x) = ${poly([P(2 * a, 1), P(b, 0)])}`;
+    const common = [[(m + b) / (2 * a), "Vorzeichenfehler beim Umstellen der Gleichung."], [(m - b) / a, `Die Ableitung von ${num(a)}x^2 ist ${num(2 * a)}x.`]];
+    if (kind === "stelle") return numTask(`An welcher Stelle hat der Graph von f die Steigung ${num(m)}?\n${fx(T)}`, String(xs), {
+      pts: 10, tips: [`Bilde f'(x). (Kontrolle: ${fprime})`, `Löse f'(x) = ${num(m)} nach x auf.`], help: "Ansatz: f'(x) = m lösen.",
+      diag: diagList(xs, [...common, [m, `${num(m)} ist die Steigung. Gesucht ist die Stelle x mit f'(x) = ${num(m)}.`]]) });
+    if (kind === "punkt") return numTask(`Der Graph von f hat im Punkt P die Steigung ${num(m)}. Bestimme die y-Koordinate von P.\n${fx(T)}`, fAns(evalP(T, xs)), {
+      pts: 15, tips: [`Löse f'(x) = ${num(m)}. (Kontrolle: ${fprime})`, "Setze die gefundene Stelle in f(x) ein (nicht in f'(x))."], help: "Erst f'(x) = m lösen, dann die x-Koordinate in f einsetzen.",
+      diag: diagList(fv(evalP(T, xs)), [[xs, "Das ist die x-Koordinate. Setze sie noch in f ein."], [m, "Das ist die Steigung. Gesucht ist die y-Koordinate."]]) });
+    if (kind === "waagerecht") return numTask(`An welcher Stelle hat der Graph von f eine waagerechte Tangente?\n${fx(T)}`, String(xs), {
+      pts: 10, tips: ["Eine waagerechte Tangente hat die Steigung 0.", "Löse f'(x) = 0."], help: "Waagerechte Tangente: f'(x) = 0 lösen.",
+      diag: diagList(xs, [[-xs, "Vorzeichenfehler beim Umstellen."], [(-b) / a, `Die Ableitung von ${num(a)}x^2 ist ${num(2 * a)}x.`]]) });
+    const nn = rnd(-5, 5);
+    return numTask(`An welcher Stelle ist die Tangente an den Graphen von f parallel zur Geraden ${line(F(m), F(nn))}?\n${fx(T)}`, String(xs), {
+      pts: 10, tips: ["Parallele Geraden haben die gleiche Steigung.", `Löse f'(x) = ${num(m)}.`], help: "Parallel heißt: gleiche Steigung. Ansatz f'(x) = Steigung der Geraden.",
+      diag: diagList(xs, [...common, [(nn - b) / (2 * a), "Du hast den y-Achsenabschnitt verwendet. Entscheidend ist die Steigung der Geraden."]]) });
+  }
+
+  /* ---------- Graphen für Ablese-Aufgaben ---------- */
+  function family(nice) {
+    if (Math.random() < .5) {
+      const a = pick(nice ? [0.5, -0.5, 1, -1] : [0.5, -0.5, 1, -1, 0.25, -0.25]), p = rnd(-2, 2), q = rnd(-2, 3);
+      return { f: x => a * (x - p) ** 2 + q, df: x => 2 * a * (x - p) };
+    }
+    const s = pick([1, 2]), k = pick([0.25, -0.25]), c = rnd(-1, 1);
+    return { f: x => k * (x ** 3 - 3 * s * s * x) + c, df: x => 3 * k * (x * x - s * s) };
+  }
+  function view(fn, marks = []) {
+    const xmin = -4, xmax = 4;
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i <= 80; i++) { const y = fn(xmin + i * 0.1); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    lo = Math.floor(lo) - 1; hi = Math.ceil(hi) + 1;
+    if (hi - lo > 10) { const my = marks.length ? marks.reduce((s, m) => s + m.y, 0) / marks.length : 0; lo = Math.floor(my - 5); hi = lo + 10; }
+    for (const m of marks) { if (m.y < lo + 0.7) lo = Math.floor(m.y) - 1; if (m.y > hi - 0.7) hi = Math.ceil(m.y) + 1; }
+    lo = Math.min(lo, -1); hi = Math.max(hi, 1);
+    return { xmin, xmax, ymin: lo, ymax: hi };
+  }
+  const SCREEN = "(Mach einen Screenshot und zeichne im Bild.)";
+  function slopeTask() {
+    let G, x0, m;
+    for (let i = 0; i < 60; i++) { G = family(false); x0 = rnd(-3, 3); m = G.df(x0); if (Math.abs(m) <= 3 && Math.abs(G.f(x0)) <= 7) break; }
+    const y0 = G.f(x0), marks = [{ x: x0, y: y0, label: "P" }];
+    const tol = Math.round((0.2 + 0.1 * Math.abs(m)) * 100) / 100;
+    const diag = [];
+    if (Math.abs(m) > 0.3 && Math.abs(1 / m - m) > 2 * tol) diag.push([1 / m, "Δx und Δy vertauscht? Steigung = Δy / Δx (Höhe durch Breite)."]);
+    if (Math.abs(m) > 0.3) diag.push([-m, "Vorzeichen prüfen: Fällt die Tangente von links nach rechts, ist die Steigung negativ."]);
+    if (Math.abs(y0 - m) > 2 * tol) diag.push([y0, "Das ist der y-Wert von P, nicht die Steigung."]);
+    return numTask(`${pick([`Bestimme zeichnerisch f'(${num(x0)}).`, "Bestimme zeichnerisch die Steigung der Tangente an den Graphen von f im Punkt P."])}\n${SCREEN}`, ans(m), {
+      graph: { f: G.f, ...view(G.f, marks), marks, name: "f" }, tol, pts: 15, diag: diagList(m, diag, tol),
+      tips: ["Zeichne die Tangente in P so ein, dass sie den Graphen dort nur berührt (gleiche Richtung wie der Graph in P).",
+             "Steigungsdreieck: Gehe auf der Tangente 1 (oder 2) Kästchen nach rechts und lies ab, wie weit es nach oben bzw. unten geht. m = Δy / Δx."],
+      help: "Tangente in P einzeichnen, dann Steigungsdreieck ablesen: m = Δy / Δx. Fällt die Tangente, ist m negativ."
+    });
+  }
+  function dqGraphTask() {
+    const G = family(true);
+    const a = rnd(-3, 2), b = Math.min(4, a + rnd(1, 3));
+    const ya = G.f(a), yb = G.f(b), v = (yb - ya) / (b - a);
+    const marks = [{ x: a, y: ya, label: "A" }, { x: b, y: yb, label: "B" }];
+    return numTask(`Bestimme mithilfe des Graphen die mittlere Änderungsrate (Differenzenquotient) von f im Intervall [${num(a)}; ${num(b)}].\nDie Punkte A und B sind markiert.`, ans(v), {
+      graph: { f: G.f, ...view(G.f, marks), marks, name: "f" }, tol: 0.25, pts: 15,
+      tips: ["Lies die y-Werte von A und B am Gitter ab.", "Differenzenquotient = (f(b) − f(a)) / (b − a) – das ist die Steigung der Strecke AB."],
+      help: "(f(b) − f(a)) / (b − a): Höhenunterschied von A nach B geteilt durch den Abstand in x-Richtung.",
+      diag: diagList(v, [[yb - ya, `Noch durch b − a = ${b - a} teilen.`], [-v, "Vorzeichen prüfen: von A nach B geht es " + (v >= 0 ? "nach oben" : "nach unten") + "."],
+        ...(Math.abs(yb - ya) > 0.1 ? [[(b - a) / (yb - ya), "Δx und Δy vertauscht? Steigung = Δy / Δx."]] : [])], 0.25)
+    });
+  }
+  function derivMatchTask() {
+    let f, g, why;
+    if (Math.random() < .4) {
+      const a = pick([0.5, -0.5, 1, -1]), p = rnd(-2, 2), q = rnd(-2, 2);
+      f = x => a * (x - p) ** 2 + q; g = x => 2 * a * (x - p);
+    } else {
+      const u = rnd(-3, 1), w = Math.min(3, u + rnd(2, 3)), k = pick([0.5, -0.5]), c = rnd(-1, 1);
+      f = x => k * (x ** 3 / 3 - (u + w) * x * x / 2 + u * w * x) + c; g = x => k * (x - u) * (x - w);
+    }
+    const cands = shuffle([
+      [g, null],
+      [x => -g(x), "Vorzeichen vertauscht: Wo f steigt, muss der Graph von f' oberhalb der x-Achse liegen."],
+      [f, "Das ist der Graph von f selbst, nicht von f'."],
+      [x => g(x - 1.5), "Die Nullstellen von f' müssen genau dort liegen, wo f einen Hoch- oder Tiefpunkt hat."]
+    ]);
+    const labels = ["A", "B", "C", "D"];
+    why = {};
+    cands.forEach(([, w], i) => { if (w) why[labels[i]] = w; });
+    return {
+      type: "mc", q: "Oben siehst du den Graphen von f. Welcher der Graphen A–D gehört zur Ableitungsfunktion f'?",
+      graph: { f, ...view(f), name: "f" },
+      graphs: cands.map(([fn], i) => ({ label: labels[i], spec: { f: fn, ...view(fn) } })),
+      opts: labels, correct: cands.findIndex(([fn]) => fn === g), keepOrder: true, why, pts: 15,
+      tips: ["Wo hat f einen Hoch- oder Tiefpunkt? Dort muss der Graph von f' die x-Achse schneiden.", "Wo f steigt, liegt f' oberhalb der x-Achse; wo f fällt, unterhalb."],
+      help: "Hoch-/Tiefpunkt von f → Nullstelle von f'. f steigt → f' > 0. f fällt → f' < 0."
+    };
+  }
+  function ablesen() { return Math.random() < .6 ? slopeTask() : dqGraphTask(); }
+
+  /* ---------- 5 Graph und Ableitungsgraph ---------- */
+  function graph() {
+    const r = Math.random();
+    if (r < .3) return derivMatchTask();
+    if (r < .45) {
+      const up = Math.random() < .5, s = rnd(-3, 3);
+      return mc(`Der Graph von f ist eine nach ${up ? "oben" : "unten"} geöffnete Parabel mit dem Scheitel bei x = ${num(s)}.\nWie sieht der Graph der Ableitungsfunktion f' aus?`,
+        `eine ${up ? "steigende" : "fallende"} Gerade mit der Nullstelle x = ${num(s)}`,
+        [[`eine ${up ? "fallende" : "steigende"} Gerade mit der Nullstelle x = ${num(s)}`, `Links vom Scheitel ${up ? "fällt" : "steigt"} f, also ist f' dort ${up ? "negativ" : "positiv"}.`],
+         [`eine nach ${up ? "oben" : "unten"} geöffnete Parabel mit dem Scheitel bei x = ${num(s)}`, "Die Ableitung einer quadratischen Funktion ist eine lineare Funktion (Gerade)."],
+         s !== 0 ? [`eine ${up ? "steigende" : "fallende"} Gerade durch den Ursprung`, "Die Nullstelle von f' liegt dort, wo f seinen Scheitel hat."] : `eine waagerechte Gerade`],
+        { pts: 5, easy: true, help: "Scheitel von f → Nullstelle von f'. f fällt → f' < 0, f steigt → f' > 0." });
+    }
+    if (r < .65) {
+      let a, b; do { a = rnd(-3, 3); b = rnd(-3, 3); } while (a === b);
+      const up = a < b, lo = Math.min(a, b), hi = Math.max(a, b);
+      return mc(`Der Graph von f hat einen Hochpunkt bei x = ${num(a)} und einen Tiefpunkt bei x = ${num(b)}.\nWie sieht der Graph der Ableitungsfunktion f' aus?`,
+        `eine nach ${up ? "oben" : "unten"} geöffnete Parabel mit den Nullstellen x = ${num(lo)} und x = ${num(hi)}`,
+        [[`eine nach ${up ? "unten" : "oben"} geöffnete Parabel mit den Nullstellen x = ${num(lo)} und x = ${num(hi)}`, "Überlege, wo f steigt (f' > 0) und wo f fällt (f' < 0) – ganz links und ganz rechts."],
+         [`eine nach ${up ? "oben" : "unten"} geöffnete Parabel mit dem Scheitel bei x = ${num(a)}`, "Hoch- und Tiefpunkte von f werden zu Nullstellen von f', nicht zu Scheitelpunkten."],
+         [`eine ${up ? "steigende" : "fallende"} Gerade mit der Nullstelle x = ${num((a + b) / 2)}`, "f' hat zwei Nullstellen (bei Hoch- und Tiefpunkt) – eine Gerade hat nur eine."]],
+        { pts: 10, tips: ["Hoch- und Tiefpunkte von f → Nullstellen von f'.", "Wo f steigt, ist f' > 0; wo f fällt, ist f' < 0."] });
+    }
+    if (r < .85) {
+      const sg = pick([-1, 1]), k = rnd(1, 2), s = rnd(-3, 3);
+      const T = [P(sg, 3), P(-3 * sg * k * k, 1), P(s, 0)];
+      const d = x => 3 * sg * x * x - 3 * sg * k * k;
+      const ts = [-3, -2.5, -2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2, 2.5, 3];
+      const st = pick([
+        () => { const t = pick(ts); const gt = Math.random() < .5; return [`f'(${num(t)}) ${gt ? ">" : "<"} 0`, gt ? d(t) > 0 : d(t) < 0]; },
+        () => { const t = pick(ts); return [`Die Steigung des Graphen von f an der Stelle ${num(t)} ist negativ.`, d(t) < 0]; },
+        () => { let t1, t2; do { t1 = pick(ts); t2 = pick(ts); } while (d(t1) === d(t2)); return [`f'(${num(t1)}) > f'(${num(t2)})`, d(t1) > d(t2)]; },
+        () => { const t = pick([-k, k, 0, k + 1]); return [`f'(${num(t)}) = 0`, d(t) === 0]; },
+        () => { const p = pick([-2, -1, 0, 1]), q = p + 1; const xs = Array.from({ length: 41 }, (_, i) => p + i / 40);
+                return [`Der Graph von f' liegt im Intervall [${num(p)}; ${num(q)}] unterhalb der x-Achse.`, xs.every(x => d(x) < 0)]; }
+      ])();
+      return mc(`Gegeben ist ${fx(T)}.\nIst die Aussage wahr oder falsch?\n${st[0]}`, st[1] ? "wahr" : "falsch", [st[1] ? "falsch" : "wahr"], {
+        pts: 10, tips: [`Bilde f'(x) = ${poly(derivAll(T))}.`, "Setze die Stelle(n) in f'(x) ein und vergleiche."],
+        help: `Prüfe die Aussage mit f'(x) = ${poly(derivAll(T))}.` });
+    }
+    return pick([
+      () => { const up = Math.random() < .5; return mc(`Der Graph von f ist im Intervall I streng monoton ${up ? "steigend" : "fallend"}. Was gilt für f' in I?`,
+        `f'(x) ${up ? ">" : "<"} 0 – der Graph von f' verläuft ${up ? "oberhalb" : "unterhalb"} der x-Achse`,
+        [`f'(x) ${up ? "<" : ">"} 0 – der Graph von f' verläuft ${up ? "unterhalb" : "oberhalb"} der x-Achse`, `f'(x) = 0 für alle x in I`,
+         [`der Graph von f' ist ebenfalls ${up ? "steigend" : "fallend"}`, "Es kommt nicht darauf an, ob f' steigt, sondern ob f' positiv oder negativ ist."]], { pts: 5, easy: true }); },
+      () => mc("Der Graph von f hat an der Stelle a einen Hoch- oder Tiefpunkt. Was gilt für f'?",
+        "f'(a) = 0 – der Graph von f' schneidet dort die x-Achse",
+        [["f(a) = 0 – der Graph von f schneidet dort die x-Achse", "Am Hoch-/Tiefpunkt ist die Steigung 0, nicht der Funktionswert."], "f'(a) hat dort ebenfalls einen Hoch- oder Tiefpunkt", "f'(a) = f(a)"], { pts: 5, easy: true }),
+      () => { const m = nz(-4, 4); return mc(`f ist eine lineare Funktion mit ${line(F(m), F(nz(-5, 5)))}. Wie sieht der Graph von f' aus?`,
+        `eine waagerechte Gerade mit y = ${num(m)}`, [[`eine Gerade mit der Steigung ${num(m)}`, "Eine Gerade hat überall dieselbe Steigung – f' ist also konstant."], "eine Ursprungsgerade", `eine waagerechte Gerade mit y = 0`], { pts: 5, easy: true }); },
+      () => mc("Der Graph von f' liegt im Intervall I oberhalb der x-Achse. Was folgt für f?",
+        "f ist in I streng monoton steigend", ["f ist in I streng monoton fallend", ["f liegt in I oberhalb der x-Achse", "f' > 0 sagt etwas über die Steigung von f, nicht über die Lage von f."], "f hat in I einen Hochpunkt"], { pts: 5, easy: true })
+    ])();
+  }
+
+  /* ---------- 6 Sachaufgaben ---------- */
+  function sach() {
+    const [wer, wessen, der] = pick([["Ein Radfahrer", "des Radfahrers", "Der Radfahrer"], ["Eine Läuferin", "der Läuferin", "Die Läuferin"], ["Ein Skater", "des Skaters", "Der Skater"]]);
+    // nur Parameter, bei denen die Strecke auf [0; 10] nicht negativ wird (wie in der Klassenarbeit: s(10) ≥ 0)
+    let a, b, c;
+    do { a = pick([0.02, 0.03, 0.04]); b = pick([0.12, 0.18, 0.24, 0.3]); c = pick([0.3, 0.5, 0.6, 0.8]); }
+    while (-1000 * a + 100 * b + 10 * c < -1e-9);
+    const s = t => -a * t ** 3 + b * t * t + c * t, v = t => -3 * a * t * t + 2 * b * t + c;
+    const sStr = `s(t) = ${MINUS}${num(a)}t^3 + ${num(b)}t^2 + ${num(c)}t`;
+    const vStr = `s'(t) = ${MINUS}${num(3 * a)}t^2 + ${num(2 * b)}t + ${num(c)}`;
+    const intro = `${wer} bewegt sich entlang einer Strecke. Die zurückgelegte Strecke (in km) nach t Minuten ist\n${sStr}   (0 ≤ t ≤ 10).\n`;
+    const neg = [...Array(10)].map((_, i) => i + 1).filter(t => v(t) < -0.05);
+    const r = Math.random();
+    if (r < .2) { const t = rnd(1, 10); return numTask(`${intro}Welche Strecke wurde nach ${t} Minuten zurückgelegt? (in km, auf 2 Nachkommastellen)`, ans2(s(t)), {
+      pts: 10, tips: [`Setze t = ${t} in s(t) ein.`], help: "Die zurückgelegte Strecke ist der Funktionswert s(t).",
+      diag: diagList(s(t), [[v(t), "Das ist die Geschwindigkeit s'(t). Gesucht ist die Strecke s(t)."]]) }); }
+    if (r < .4) { const T = rnd(2, 6); return numTask(`${intro}Bestimme die durchschnittliche Änderungsrate in den ersten ${T} Minuten (in km pro Minute, auf 2 Nachkommastellen).`, ans2(s(T) / T), {
+      pts: 15, tips: ["Durchschnittliche Änderungsrate = Differenzenquotient: (s(b) − s(a)) / (b − a).", `Hier: (s(${T}) − s(0)) / (${T} − 0), und s(0) = 0.`],
+      help: "Durchschnittliche Änderungsrate = (s(b) − s(a)) / (b − a).",
+      diag: diagList(s(T) / T, [[s(T), `Das ist die Strecke s(${T}). Teile noch durch die Zeit ${T}.`], [v(T), "Das ist die momentane Änderungsrate. Gesucht ist die durchschnittliche."]]) }); }
+    if (r < .55) { const t1 = rnd(1, 6), t2 = t1 + rnd(1, 4), m = (s(t2) - s(t1)) / (t2 - t1);
+      return numTask(`${intro}Bestimme die mittlere Geschwindigkeit zwischen t = ${t1} und t = ${t2} (in km pro Minute, auf 2 Nachkommastellen).`, ans2(m), {
+        pts: 15, tips: ["Mittlere Geschwindigkeit = Differenzenquotient.", `(s(${t2}) − s(${t1})) / (${t2} − ${t1})`], help: "Mittlere Geschwindigkeit = (s(t₂) − s(t₁)) / (t₂ − t₁).",
+        diag: diagList(m, [[s(t2) - s(t1), `Noch durch die Zeitdauer ${t2 - t1} teilen.`], [(v(t1) + v(t2)) / 2, "Nicht die Geschwindigkeiten mitteln – nimm den Differenzenquotienten von s."]]) }); }
+    if (r < .8 || !neg.length) { const t = rnd(0, 10);
+      return numTask(`${intro}Bestimme die momentane Änderungsrate (Geschwindigkeit) ${wessen} ${t === 0 ? "zu Beginn" : `nach ${t} Minuten`} (in km pro Minute, auf 2 Nachkommastellen).`, ans2(v(t)), {
+        pts: 15, tips: ["Momentane Änderungsrate = Ableitung s'(t).", `${vStr}. Setze t = ${t} ein.`], help: `Momentane Geschwindigkeit = s'(t). Hier: ${vStr}`,
+        diag: diagList(v(t), [[s(t), "Das ist die Strecke s(t). Für die Geschwindigkeit brauchst du die Ableitung s'(t)."],
+          ...(t > 0 ? [[s(t) / t, "Das ist die durchschnittliche Geschwindigkeit seit dem Start. Gesucht ist die momentane: s'(t)."]] : [])]) }); }
+    const t = pick(neg);
+    return mc(`${intro}Es gilt s'(${t}) ≈ ${num(Math.round(v(t) * 100) / 100)}. Was bedeutet das negative Vorzeichen im Sachzusammenhang?`,
+      `${der} bewegt sich zurück in Richtung Startpunkt.`,
+      [[`${der} wird langsamer, bewegt sich aber weiter vom Start weg.`, "Dann wäre s'(t) zwar kleiner geworden, aber noch positiv."],
+       [`${der} steht still.`, "Stillstand bedeutet s'(t) = 0."], [`${der} befindet sich hinter dem Startpunkt.`, "Das würde s(t) < 0 bedeuten. Hier ist die Geschwindigkeit s'(t) negativ."]],
+      { pts: 10, help: "s'(t) < 0 heißt: Die Strecke s(t) nimmt ab – es geht zurück Richtung Start." });
+  }
+
+  /* ---------- 7 Punkte und Vektoren im Raum ---------- */
+  function raum() {
+    const R3 = () => [rnd(-5, 5), rnd(-5, 5), rnd(-5, 5)];
+    const pt = (n, p) => `${n}(${p.map(num).join(" | ")})`;
+    const vec = v => `{{${v.map(num).join(";")}}}`;
+    const sub = (p, q) => p.map((x, i) => x - q[i]);
+    const add = (p, q) => p.map((x, i) => x + q[i]);
+    const flip1 = v => { const i = v.findIndex(x => x !== 0); if (i < 0) return null; const w = v.slice(); w[i] = -w[i]; return w; };
+    const quad = () => { const base = pick([[1, 2, 2], [2, 3, 6], [1, 4, 8], [2, 6, 9], [4, 4, 7], [2, 2, 1], [0, 3, 4], [0, 6, 8]]);
+      return shuffle(base.map(x => x * pick([1, -1]))); };
+    const sq = v => v.reduce((s, x) => s + x * x, 0);
+    const r = Math.random();
+    if (r < .17) {
+      const A = R3(), B = R3(), M = A.map((x, i) => (x + B[i]) / 2);
+      return mc(`Bestimme den Mittelpunkt M der Strecke AB.\n${pt("A", A)}   ${pt("B", B)}`, pt("M", M), [
+        [pt("M", sub(B, A).map(x => x / 2)), "Mittelpunkt: M = (A + B) / 2 – addieren, nicht subtrahieren."],
+        [pt("M", add(A, B)), "Du musst noch durch 2 teilen."],
+        flip1(M) && [pt("M", flip1(M)), "Vorzeichen in einer Koordinate prüfen."],
+        [pt("M", sub(A, B).map(x => x / 2)), "Mittelpunkt: M = (A + B) / 2 – addieren, nicht subtrahieren."]
+      ], { pts: 5, easy: true, help: "M = ((a₁ + b₁)/2 | (a₂ + b₂)/2 | (a₃ + b₃)/2)" });
+    }
+    if (r < .34) {
+      const A = R3(), B = Math.random() < .5 ? add(A, quad()) : R3(), d = Math.hypot(...sub(B, A)), D = sub(B, A);
+      return numTask(`Berechne den Abstand der Punkte A und B (falls nötig auf 2 Nachkommastellen).\n${pt("A", A)}   ${pt("B", B)}`,
+        Number.isInteger(r4(d)) ? String(r4(d)) : ans2(d), {
+          pts: 10, tips: ["Bilde den Vektor von A nach B: B − A.", "Abstand = √((b₁ − a₁)^2 + (b₂ − a₂)^2 + (b₃ − a₃)^2)"],
+          help: "Abstand = Betrag des Vektors von A nach B: √(v₁^2 + v₂^2 + v₃^2)",
+          diag: diagList(d, [[sq(D), "Du hast die Wurzel vergessen."], [D.reduce((s, x) => s + x, 0), "Die Differenzen müssen erst quadriert werden."],
+            [Math.hypot(...add(A, B)), "Differenzen bilden (B − A), nicht addieren."]]) });
+    }
+    if (r < .5) {
+      let A, B; do { A = R3(); B = R3(); } while (sub(B, A).every(x => x === 0));
+      const v = sub(B, A);
+      return mc(`Bestimme den Vektor von A nach B.\n${pt("A", A)}   ${pt("B", B)}`, vec(v), [
+        [vec(sub(A, B)), "Vektor von A nach B = B − A („Spitze minus Fuß“)."],
+        [vec(add(A, B)), "Subtrahieren, nicht addieren: B − A."],
+        flip1(v) && [vec(flip1(v)), "Vorzeichen in einer Komponente prüfen."]
+      ], { pts: 5, easy: true, help: "Vektor von A nach B = B − A (Endpunkt minus Anfangspunkt)." });
+    }
+    if (r < .63) {
+      const v = Math.random() < .6 ? quad() : R3();
+      if (v.every(x => x === 0)) v[0] = 3;
+      const d = Math.hypot(...v);
+      return numTask(`Berechne den Betrag des Vektors\nv = ${vec(v)}\n(falls nötig auf 2 Nachkommastellen)`, Number.isInteger(r4(d)) ? String(r4(d)) : ans2(d), {
+        pts: 5, easy: true, help: "Betrag = √(v₁^2 + v₂^2 + v₃^2)",
+        diag: diagList(d, [[sq(v), "Du hast die Wurzel vergessen."], [v.reduce((s, x) => s + x, 0), "Jede Komponente muss erst quadriert werden."],
+          [Math.abs(v.reduce((s, x) => s + x, 0)), "Jede Komponente muss erst quadriert werden."]]) });
+    }
+    if (r < .85) {
+      let A, B; do { A = R3(); B = R3(); } while (sub(B, A).every(x => x === 0));
+      const AB = sub(B, A), k = pick([-2, -1, 2, 3]), C = R3();
+      const par = Math.random() < .5;
+      let D = add(C, AB.map(x => k * x));
+      if (!par) { const i = rnd(0, 2); D = D.slice(); D[i] += pick([-2, -1, 1, 2]); }
+      const pts = `${pt("A", A)}   ${pt("B", B)}\n${pt("C", C)}   ${pt("D", D)}`;
+      const tips = ["Bestimme die Vektoren von A nach B und von C nach D.", "Parallel, wenn CD = k · AB mit demselben k in allen drei Komponenten."];
+      if (par && Math.random() < .4) return numTask(`Die Strecken AB und CD sind parallel, d. h. der Vektor von C nach D ist ein Vielfaches k des Vektors von A nach B. Bestimme k.\n${pts}`, String(k), {
+        pts: 15, tips, help: "Teile eine Komponente von CD durch die entsprechende Komponente von AB.",
+        diag: diagList(k, [[1 / k, "Umgekehrt: CD = k · AB, also k = (Komponente von CD) / (Komponente von AB)."], [-k, "Vorzeichen prüfen (Vektoren als Endpunkt minus Anfangspunkt bilden)."]]) });
+      return mc(`Sind die Strecken AB und CD parallel?\n${pts}`, par ? "Ja, sie sind parallel." : "Nein, sie sind nicht parallel.",
+        [[par ? "Nein, sie sind nicht parallel." : "Ja, sie sind parallel.", "Prüfe komponentenweise, ob CD = k · AB für dasselbe k gilt."]], { pts: 10, tips });
+    }
+    const lage = ["auf der x₁-Achse", "auf der x₂-Achse", "auf der x₃-Achse", "in der x₁x₂-Ebene", "in der x₁x₃-Ebene", "in der x₂x₃-Ebene"];
+    const p = [nz(-5, 5), nz(-5, 5), nz(-5, 5)];
+    let correct;
+    if (Math.random() < .5) { const i = rnd(0, 2); [0, 1, 2].forEach(j => { if (j !== i) p[j] = 0; }); correct = lage[i]; }
+    else { const i = rnd(0, 2); p[i] = 0; correct = lage[[5, 4, 3][i]]; }
+    return mc(`Wo liegt der Punkt ${pt("P", p)}?`, correct, shuffle(lage.filter(x => x !== correct)), { pts: 5, easy: true,
+      help: "Zwei Koordinaten 0 → der Punkt liegt auf einer Achse. Eine Koordinate 0 → er liegt in einer Koordinatenebene (z. B. x₃ = 0 → x₁x₂-Ebene)." });
+  }
+
+  // Themenname an jede Aufgabe hängen (für Zusammenfassung und Empfehlungen)
+  const tag = (fn, topic) => () => ({ topic, ...fn() });
+  const T1 = tag(regeln, "Ableitungsregeln"), T2 = tag(diffq, "Differenzenquotient & h-Methode"), T3 = tag(tangente, "Tangente & Normale"),
+        T4 = tag(typisch, "Typische Aufgaben"), T5 = tag(graph, "Graph & Ableitungsgraph"), T6 = tag(sach, "Sachaufgaben"),
+        T7 = tag(raum, "Punkte & Vektoren im Raum"), T8 = tag(ablesen, "Ablesen am Graphen");
+  const all = [T1, T2, T3, T4, T5, T6, T7, T8];
+  return {
+    ka2k0_1: { title: "K0 · KA 2 · 1 Ableitungsregeln", description: "Ableitungsfunktion bestimmen, Ableitung an einer Stelle", make: T1 },
+    ka2k0_2: { title: "K0 · KA 2 · 2 Differenzenquotient & h-Methode", description: "mittlere Änderungsrate, Grenzwert des Differenzenquotienten, Begriffe", make: T2 },
+    ka2k0_3: { title: "K0 · KA 2 · 3 Tangente, Normale, Steigungswinkel", description: "Gleichungen aufstellen, Steigungswinkel berechnen", make: T3 },
+    ka2k0_4: { title: "K0 · KA 2 · 4 Typische Aufgaben zur Ableitung", description: "vorgegebene Steigung, waagerechte und parallele Tangente, Aufgaben richtig lesen", make: T4 },
+    ka2k0_5: { title: "K0 · KA 2 · 5 Graph und Ableitungsgraph", description: "Zusammenhang zwischen f und f', passenden Ableitungsgraphen finden", make: T5 },
+    ka2k0_6: { title: "K0 · KA 2 · 6 Sachaufgaben", description: "mittlere und momentane Änderungsrate im Sachzusammenhang", make: T6 },
+    ka2k0_7: { title: "K0 · KA 2 · 7 Punkte und Vektoren im Raum", description: "Mittelpunkt, Abstand, Vektoren, Betrag, Parallelität, Lage von Punkten", make: T7 },
+    ka2k0_8: { title: "K0 · KA 2 · 8 Am Graphen ablesen", description: "Tangentensteigung und Differenzenquotient zeichnerisch bestimmen (Screenshot)", make: T8 },
+    ka2k0_mix: { title: "K0 · KA 2 · Gesamttraining", description: "alle Themen der Klassenarbeit gemischt", make: () => pick(all)() }
+  };
+})();
+Object.assign(GENERATORS, K0KA2);
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = id => document.getElementById(id);
@@ -162,14 +770,18 @@ const label = text => h("label", {}, text);
 function mathText(s) {
   s = String(s ?? "");
   const frag = document.createDocumentFragment();
-  const re = /\^(?:\{([^}]*)\}|(-?[A-Za-z0-9.,]+))/g;
-  let last = 0, m;
-  while ((m = re.exec(s))) {
-    if (m.index > last) frag.append(s.slice(last, m.index));
-    frag.append(h("sup", {}, m[1] !== undefined ? m[1] : m[2]));
-    last = re.lastIndex;
+  for (const part of s.split(/(\{\{[^}]*\}\})/)) {
+    const v = part.match(/^\{\{([^}]*)\}\}$/);          // {{1;2;3}} → Spaltenvektor
+    if (v) { frag.append(h("span", { class: "vec" }, v[1].split(";").map(x => h("span", {}, x.trim())))); continue; }
+    const re = /\^(?:\{([^}]*)\}|([-−]?[A-Za-z0-9.,]+))/g;
+    let last = 0, m;
+    while ((m = re.exec(part))) {
+      if (m.index > last) frag.append(part.slice(last, m.index));
+      frag.append(h("sup", {}, m[1] !== undefined ? m[1] : m[2]));
+      last = re.lastIndex;
+    }
+    frag.append(part.slice(last));
   }
-  frag.append(s.slice(last));
   return frag;
 }
 
@@ -206,7 +818,7 @@ function numCorrect(input, answer) {
     if (!Number.isFinite(y)) return false;
     const norm = alt.trim().replace(/,/g, ".");
     const dec = norm.includes("/") ? 0 : (norm.split(".")[1] || "").length;
-    const tol = dec > 0 ? 0.5 * 10 ** -dec + 1e-12 : 1e-9 * Math.max(1, Math.abs(y));
+    const tol = dec > 0 ? 0.51 * 10 ** -dec + 1e-9 : 1e-9 * Math.max(1, Math.abs(y));
     return Math.abs(x - y) <= tol;
   });
 }
@@ -393,7 +1005,21 @@ async function sessionLost() {
   loginView("Bitte melde dich erneut an (z. B. weil deine PIN zurückgesetzt wurde).");
 }
 
-async function packageList() {
+function summaryCard(sm) {
+  const rate = Math.round(100 * sm.first / sm.n);
+  const tps = Object.entries(sm.topics).filter(([, s]) => s.n >= 2);
+  const share = s => s.ok / s.n;
+  const strong = tps.filter(([, s]) => share(s) >= 0.8).sort((a, b) => share(b[1]) - share(a[1]))[0];
+  const weak = tps.filter(([, s]) => share(s) < 0.6).sort((a, b) => share(a[1]) - share(b[1]))[0];
+  const lines = [`${sm.n} ${sm.n === 1 ? "Aufgabe" : "Aufgaben"} bearbeitet, davon ${sm.first} auf Anhieb und ohne Tipp richtig (${rate} %).`,
+                 `+${sm.pts} Punkte in dieser Runde.`];
+  if (tps.length >= 2 && strong) lines.push(`💪 Stärkstes Thema: ${strong[0]}.`);
+  if (weak) lines.push(`📌 Hier lohnt sich weiteres Üben: ${weak[0]}.`);
+  else if (rate >= 80 && sm.n >= 8) lines.push("Sehr sicher! Probier doch auch ein anderes Paket.");
+  return card(`Deine Runde: ${sm.title}`, ...lines.map(l => h("p", { style: "margin:4px 0" }, l)));
+}
+
+async function packageList(summary) {
   render(card(null, msg("Lade Übungspakete …")));
   const cls = await val(`classes/${S.classId}`).catch(() => null);
   if (!cls) return render(card("Klasse nicht gefunden", msg("Diese Klasse gibt es nicht mehr.", "err")));
@@ -406,24 +1032,89 @@ async function packageList() {
         h("span", { class: "pkg-pts" }, `${Number(pts[i]) || 0} Punkte`),
         p.description ? h("span", { class: "pkg-desc" }, p.description) : null)))
     : msg("Für deine Klasse sind noch keine Übungspakete freigeschaltet.");
-  render(card(`Hallo ${S.pname}!`,
+  render(...(summary?.n ? [summaryCard(summary)] : []), card(`Hallo ${S.pname}!`,
     h("p", { class: "hint" }, "Wähle ein Übungspaket. Dein Spielstand wird in jedem Paket automatisch gespeichert."),
     list,
     h("div", { class: "row" }, h("button", { class: "secondary", onclick: logout }, "Abmelden"))));
+}
+
+/* ---------- Punktesystem ----------
+   leicht = 5, mittel = 10, schwer = 15 (Generatoren können eigene Werte bis 20 setzen).
+   Leichte Aufgaben bringen pro Paket höchstens EASY_CAP Punkte. Tipps kosten Punkte.
+   Nach einer falschen Antwort muss die Aufgabe richtig gelöst werden, bringt aber keine Punkte mehr. */
+const LEVEL_PTS = { 1: 5, 2: 10, 3: 15 };
+const EASY_CAP = 100;
+function taskMeta(t) {
+  const level = Number(t.level) || 0;
+  const pts = Math.min(20, Number(t.pts) || LEVEL_PTS[level] || 10);
+  const easy = t.easy ?? (level ? level === 1 : pts <= 5);
+  const tips = (Array.isArray(t.tips) ? t.tips : [t.tip]).filter(x => x && String(x).trim());
+  return { pts, easy, tips, help: t.help || "" };
+}
+
+/* ---------- Funktionsgraphen als SVG (für Ablese-Aufgaben) ---------- */
+let svgId = 0;
+function graphSvg(g, small) {
+  const NS = "http://www.w3.org/2000/svg";
+  const S = (tag, attrs, ...kids) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); kids.forEach(k => e.append(k)); return e; };
+  const { xmin, xmax, ymin, ymax } = g;
+  const u = small ? Math.min(24, 230 / (xmax - xmin), 170 / (ymax - ymin)) : Math.min(52, 540 / (xmax - xmin), 400 / (ymax - ymin));
+  const pad = small ? 6 : 16;
+  const W = (xmax - xmin) * u + 2 * pad, H = (ymax - ymin) * u + 2 * pad;
+  const X = x => pad + (x - xmin) * u, Y = y => pad + (ymax - y) * u;
+  const svg = S("svg", { viewBox: `0 0 ${W.toFixed(1)} ${H.toFixed(1)}`, width: W.toFixed(0), height: H.toFixed(0), class: "plot" + (small ? " small" : "") });
+  if (!small) {   // halbe Kästchen fein
+    for (let x = Math.ceil(xmin * 2) / 2; x <= xmax; x += 0.5) if (x % 1) svg.append(S("line", { x1: X(x), y1: Y(ymin), x2: X(x), y2: Y(ymax), class: "grid2" }));
+    for (let y = Math.ceil(ymin * 2) / 2; y <= ymax; y += 0.5) if (y % 1) svg.append(S("line", { x1: X(xmin), y1: Y(y), x2: X(xmax), y2: Y(y), class: "grid2" }));
+  }
+  for (let x = Math.ceil(xmin); x <= xmax; x++) svg.append(S("line", { x1: X(x), y1: Y(ymin), x2: X(x), y2: Y(ymax), class: x === 0 ? "axis" : "grid" }));
+  for (let y = Math.ceil(ymin); y <= ymax; y++) svg.append(S("line", { x1: X(xmin), y1: Y(y), x2: X(xmax), y2: Y(y), class: y === 0 ? "axis" : "grid" }));
+  if (small) {   // kleine Graphen: nur x-Achse beschriften
+    const ly = Math.min(Math.max(0, ymin + 0.6), ymax);
+    for (let x = Math.ceil(xmin); x <= xmax; x++) if (x !== 0) svg.append(S("text", { x: X(x), y: Y(ly) + 11, "text-anchor": "middle", class: "tick-s" }, String(x).replace("-", "−")));
+  }
+  if (!small) {
+    const ly = Math.min(Math.max(0, ymin + 0.4), ymax) , lx = Math.min(Math.max(0, xmin), xmax);
+    for (let x = Math.ceil(xmin); x <= xmax; x++) if (x !== 0) svg.append(S("text", { x: X(x), y: Y(ly) + 14, "text-anchor": "middle" }, String(x).replace("-", "−")));
+    for (let y = Math.ceil(ymin); y <= ymax; y++) if (y !== 0) svg.append(S("text", { x: X(lx) - 5, y: Y(y) + 4, "text-anchor": "end" }, String(y).replace("-", "−")));
+    svg.append(S("text", { x: X(xmax) - 4, y: Y(ly) - 6, "text-anchor": "end", class: "axlabel" }, "x"));
+    svg.append(S("text", { x: X(lx) + 6, y: Y(ymax) + 12, class: "axlabel" }, "y"));
+  }
+  const id = "clip" + (++svgId);
+  svg.append(S("defs", {}, S("clipPath", { id }, S("rect", { x: pad, y: pad, width: W - 2 * pad, height: H - 2 * pad }))));
+  let d = "", pen = false;
+  for (let i = 0; i <= 500; i++) {
+    const x = xmin + (xmax - xmin) * i / 500, y = g.f(x);
+    if (!Number.isFinite(y) || y < ymin - 3 || y > ymax + 3) { pen = false; continue; }
+    d += (pen ? "L" : "M") + X(x).toFixed(1) + " " + Y(y).toFixed(1); pen = true;
+  }
+  svg.append(S("path", { d, class: "curve", "clip-path": `url(#${id})` }));
+  for (const m of g.marks || []) {
+    svg.append(S("circle", { cx: X(m.x), cy: Y(m.y), r: small ? 3 : 5, class: "mark" }));
+    svg.append(S("text", { x: X(m.x) + 8, y: Y(m.y) - 8, class: "mlabel" }, m.label));
+  }
+  if (g.name) {   // Name an die Kurve schreiben
+    for (const t of [0.9, 0.8, 0.7, 0.2, 0.1]) {
+      const x = xmin + (xmax - xmin) * t, y = g.f(x);
+      if (y > ymin + 0.5 && y < ymax - 0.5) { svg.append(S("text", { x: X(x) + 6, y: Y(y) - 8, class: "fname" }, g.name)); break; }
+    }
+  }
+  return svg;
 }
 
 async function play(pkgId) {
   render(card(null, msg("Lade …")));
   const pkg = await loadPackage(pkgId);
   if (!pkg) return packageList();
-  const back = () => h("button", { class: "secondary small", onclick: packageList }, "← Pakete");
+  let session = null;
+  const back = () => h("button", { class: "secondary small", onclick: () => packageList(session) }, "← Pakete");
   if (!pkg.gen && !pkg.tasks.length) return render(card(pkg.title, msg("Dieses Paket enthält noch keine Aufgaben."), back()));
 
   const c = S.classId, pid = S.pid;
   const base = `scores/${c}/${pkgId}/${pid}`;
   const st = await val(base).catch(() => null);
-  let score = Number(st?.score) || 0, solved = Number(st?.solved) || 0, streak = Number(st?.streak) || 0;
-  const save = () => fb.set(R(base), { name: S.pname, score, solved, streak, updated: fb.serverTimestamp() });
+  let score = Number(st?.score) || 0, solved = Number(st?.solved) || 0, streak = Number(st?.streak) || 0, easyPts = Number(st?.easy) || 0;
+  const save = () => fb.set(R(base), { name: S.pname, score, solved, streak, easy: easyPts, updated: fb.serverTimestamp() });
   if (!st) {
     try { await save(); }
     catch (e) {
@@ -433,70 +1124,215 @@ async function play(pkgId) {
       return render(card(pkg.title, msg("Der Spielstand kann nicht gespeichert werden. Ist das Paket noch freigeschaltet?", "err"), back()));
     }
   }
-
   function persist() {
     save().catch(async e => {
       console.error(e);
       const reg = await fb.get(R(`devices/${c}/${pid}/${uid()}`)).catch(() => null);
       if (reg && !reg.exists()) return sessionLost();
       const s = await val(base).catch(() => null);   // mit dem Server abgleichen (z. B. nach Zurücksetzen der Rangliste)
-      score = Number(s?.score) || 0; solved = Number(s?.solved) || 0; streak = Number(s?.streak) || 0;
+      score = Number(s?.score) || 0; solved = Number(s?.solved) || 0; streak = Number(s?.streak) || 0; easyPts = Number(s?.easy) || 0;
       upd();
     });
   }
 
   const qEl = h("div", { class: "task" });
+  const graphEl = h("div", {});
+  const metaEl = h("div", { class: "task-meta" });
+  const tipEl = h("div", {});
   const ansEl = h("div", {});
   const fbEl = h("div", { class: "feedback" });
+  const helpEl = h("div", {});
   const sScore = h("b", {}), sStreak = h("b", {}), sSolved = h("b", {});
   const upd = () => { sScore.textContent = score; sStreak.textContent = streak; sSolved.textContent = solved; };
-  let queue = [], cur = null;
+  let queue = [], cur = null, meta = null, wrong = false, tipsUsed = 0;
+
+  // ----- Sitzungsdaten für Feedback, Zusammenfassung und Empfehlungen -----
+  session = { title: pkg.title, n: 0, first: 0, pts: 0, topics: {} };
+  const recent = [];                 // die letzten 10 Aufgaben: true = auf Anhieb und ohne Tipp richtig
+  const shaky = new Set();           // Aufgabentypen, die in dieser Sitzung schiefgingen
+  let suggestedAt = -99, wasCapped = easyPts >= EASY_CAP, lastRank = null, lastGapShown = null;
+  const bestKey = `mt-best-${c}-${pkgId}-${pid}`;
+  let best = Number(lsGet(bestKey)) || 0;
+  const bestBefore = best;            // Rekord aus früheren Runden
+  const praiseEl = h("div", { class: "praise" });
+  const rankEl = h("div", { class: "praise rank" });
+  const suggestEl = h("div", {});
+  const pickOne = a => a[Math.floor(Math.random() * a.length)];
+  const topicOf = t => t.topic || pkg.title;
+  const kindOf = t => topicOf(t) + "|" + (t.kind || String(t.q).split("\n")[0].replace(/\{\{[^}]*\}\}/g, "v").replace(/[−+-]?\d+([.,]\d+)?/g, "#").slice(0, 60));
+  const say = (...lines) => praiseEl.replaceChildren(...lines.filter(Boolean).map(l => h("div", {}, l)));
+  const PRAISE = ["Sauber gelöst.", "Genau so.", "Ohne Hilfe gelöst.", "Sicher gelöst.", "Treffer.", "Stimmt genau."];
+  const PRAISE_HARD = ["Schwere Aufgabe – sauber gelöst.", "Die war nicht leicht. Gut gemacht!", "Starke Leistung bei einer schweren Aufgabe."];
+  function record(okFirst, t) {
+    session.n++; if (okFirst) session.first++;
+    const s = session.topics[topicOf(t)] ||= { n: 0, ok: 0 };
+    s.n++; if (okFirst) s.ok++;
+    recent.push(okFirst); if (recent.length > 10) recent.shift();
+  }
+  async function maybeSuggest(reason) {   // bei großer Sicherheit oder erreichtem Limit andere Pakete vorschlagen
+    const okCount = recent.filter(Boolean).length;
+    if (reason !== "cap" && !(recent.length >= 10 && okCount >= 9 && session.n - suggestedAt >= 12)) return;
+    suggestedAt = session.n;
+    let others = [];
+    try {
+      const cls = await val(`classes/${c}`);
+      const list = (await Promise.all(Object.keys(cls?.packages || {}).filter(id => id !== pkgId && id !== "gen_test").map(loadPackage))).filter(Boolean);
+      const pts = await Promise.all(list.map(p => val(`scores/${c}/${p.id}/${pid}/score`).catch(() => 0)));
+      others = list.map((p, i) => ({ p, s: Number(pts[i]) || 0 })).sort((a, b) => a.s - b.s).slice(0, 2);
+    } catch {}
+    const text = reason === "cap"
+      ? `Du hast hier die ${EASY_CAP} Punkte für leichte Aufgaben voll – ab jetzt zählen nur noch die schwereren. Oder du probierst ein anderes Paket:`
+      : `Du bist in diesem Paket schon sehr sicher (${okCount} von 10 auf Anhieb richtig). Zeit für ein anderes Thema?`;
+    suggestEl.replaceChildren(h("div", { class: "msg ok suggest" }, h("div", {}, text),
+      others.length ? h("div", { class: "row" }, others.map(o => h("button", { class: "small", onclick: () => play(o.p.id) },
+        `${o.p.title} (${o.s} Punkte)`))) : null,
+      h("div", { class: "row" }, h("button", { class: "secondary small", onclick: () => suggestEl.replaceChildren() }, "Hier weiterüben"))));
+  }
+  function onRows(rows) {   // Fortschritt in der Rangliste melden – nur nach oben, nie nach unten
+    const i = rows.findIndex(r => r.id === pid);
+    if (i < 0 || rows.length < 2) return;
+    const myPts = Number(rows[i].score) || 0;
+    const rank = 1 + rows.filter(r => (Number(r.score) || 0) > myPts).length;
+    if (lastRank != null && rank < lastRank) rankEl.textContent = rank === 1 ? "🏆 Du bist jetzt auf Platz 1!" : `⬆️ Du bist jetzt auf Platz ${rank}!`;
+    else if (rank > 1) {
+      const gap = Math.min(...rows.map(r => Number(r.score) || 0).filter(x => x > myPts)) - myPts;
+      if (gap <= 25 && gap !== lastGapShown) { rankEl.textContent = `Noch ${gap} ${gap === 1 ? "Punkt" : "Punkte"} bis Platz ${rank - 1}.`; lastGapShown = gap; }
+    } else rankEl.textContent = "";
+    lastRank = rank;
+  }
+
+  const tipCost = () => Math.ceil(meta.pts / (meta.tips.length + 1));
+  const capLeft = () => meta.easy ? Math.max(0, EASY_CAP - easyPts) : Infinity;
+  const worth = () => wrong ? 0 : Math.max(0, Math.min(meta.pts - tipsUsed * tipCost(), capLeft()));
 
   function next() {
-    if (pkg.gen) cur = pkg.gen();
-    else { if (!queue.length) queue = shuffle(pkg.tasks.slice()); cur = queue.pop(); }
+    if (pkg.gen) {   // ist das Limit für leichte Aufgaben erreicht, bevorzugt schwerere Aufgaben ziehen
+      for (let i = 0; i < 40; i++) { cur = pkg.gen(); if (!(taskMeta(cur).easy && easyPts >= EASY_CAP)) break; }
+    } else { if (!queue.length) queue = shuffle(pkg.tasks.slice()); cur = queue.pop(); }
+    meta = taskMeta(cur); wrong = false; tipsUsed = 0;
     showTask();
   }
-  function solutionText() {
-    return cur.type === "mc" ? String(cur.opts[cur.correct]) : String(cur.a).split(";").map(s => s.trim()).join(" oder ");
+  function drawMeta() {
+    const lvl = meta.pts <= 5 ? "leicht" : meta.pts <= 10 ? "mittel" : "schwer";
+    const w = worth();
+    const status = wrong ? "keine Punkte mehr (vorher falsch beantwortet)"
+      : meta.easy && capLeft() === 0 ? `keine Punkte – das Limit von ${EASY_CAP} Punkten für leichte Aufgaben ist erreicht`
+      : `${w} ${w === 1 ? "Punkt" : "Punkte"}`;
+    const tipBtn = tipsUsed < meta.tips.length
+      ? h("button", { class: "secondary small", onclick: showTip }, w > 0 ? `💡 Tipp (−${Math.min(tipCost(), w)} Punkte)` : "💡 Tipp")
+      : null;
+    metaEl.replaceChildren(h("span", { class: "tag" }, lvl), h("span", { class: "hint" }, "Diese Aufgabe: " + status), tipBtn);
   }
-  function answer(ok, btn) {
+  function showTip() {
+    tipsUsed++;
+    tipEl.append(h("div", { class: "msg tip" }, h("b", {}, `Tipp ${tipsUsed}: `), mathText(meta.tips[tipsUsed - 1])));
+    drawMeta();
+  }
+  function solutionText() {
+    if (cur.type === "mc") return String(cur.opts[cur.correct]);
+    const s = String(cur.a).split(";").map(x => x.trim()).join(" oder ");
+    return cur.tol ? `${s} (erlaubte Abweichung ±${String(Math.round(cur.tol * 100) / 100).replace(".", ",")})` : s;
+  }
+  function explain(input, btnIndex) {   // passende Hilfestellung suchen
+    if (cur.type === "num" && Array.isArray(cur.diag)) {
+      const x = parseNum(input);
+      if (Number.isFinite(x)) for (const [v, text] of cur.diag) {
+        const tol = cur.tol ? cur.tol * 0.6 : Math.max(0.011, 1e-6 * Math.abs(v));
+        if (Number.isFinite(v) && Math.abs(x - v) <= tol) return text;
+      }
+    }
+    if (cur.type === "mc" && btnIndex != null) {
+      const opt = cur.opts[btnIndex];
+      if (cur.why && cur.why[opt]) return cur.why[opt];
+    }
+    return meta.help || meta.tips[meta.tips.length - 1] || "";
+  }
+  function isRight(input) {
+    if (!cur.tol) return numCorrect(input, cur.a);
+    const x = parseNum(input);
+    return Number.isFinite(x) && String(cur.a).split(";").some(alt => Math.abs(x - parseNum(alt)) <= cur.tol + 1e-9);
+  }
+  function answer(ok, btn, input, btnIndex) {
     if (ok) {
-      streak++; solved++;
-      const gain = POINTS_CORRECT + (streak >= STREAK_FROM ? STREAK_BONUS : 0);
-      score += gain;
-      fbEl.textContent = `Richtig! +${gain}` + (streak >= STREAK_FROM ? " (Serienbonus)" : "");
+      if (wrong) {
+        fbEl.textContent = "Richtig! Diesmal ohne Punkte, weil die Aufgabe vorher falsch war.";
+        fbEl.className = "feedback ok";
+        say("Gut, dass du drangeblieben bist – beim nächsten Mal klappt es auf Anhieb.");
+        next(); return;
+      }
+      const base = worth(), noHelp = tipsUsed === 0;
+      streak = noHelp ? streak + 1 : 0;
+      const bonus = noHelp && base > 0 && streak >= STREAK_FROM ? Math.ceil(base * STREAK_BONUS_RATE) : 0;   // Serienbonus: +20 % der Aufgabenpunkte
+      score += base + bonus; solved++;
+      if (meta.easy) easyPts += base;
+      fbEl.textContent = base + bonus > 0
+        ? `Richtig! +${base + bonus}` + (bonus ? " (inkl. Serienbonus)" : "") + (tipsUsed ? ` (mit ${tipsUsed} Tipp${tipsUsed > 1 ? "s" : ""})` : "")
+        : "Richtig! (keine Punkte – Limit für leichte Aufgaben erreicht)";
       fbEl.className = "feedback ok";
+      // motivierendes Feedback
+      const kind = kindOf(cur), lines = [];
+      record(noHelp, cur);
+      session.pts += base + bonus;
+      if (base + bonus === 0) { /* Limit erreicht – kein Lob für Punkte, die es nicht gibt */ }
+      else if (noHelp && shaky.has(kind)) { lines.push("💪 Diesmal hat's geklappt – genau dieser Aufgabentyp ging vorhin noch schief."); shaky.delete(kind); }
+      else if (!noHelp) lines.push("Mit Tipp gelöst – beim nächsten Mal schaffst du es vielleicht ohne.");
+      else lines.push(pickOne(meta.pts >= 15 ? PRAISE_HARD : PRAISE));
+      if ([5, 10, 15, 20, 30, 40, 50].includes(streak)) lines.push(`🔥 ${streak} richtige in Folge!`);
+      else if (bestBefore >= 3 && streak === bestBefore + 1) lines.push(`⭐ Neuer persönlicher Rekord: ${streak} richtige in Folge (bisher ${bestBefore})!`);
+      if (streak > best) { best = streak; lsSet(bestKey, String(best)); }
+      const crossed = [50, 100, 250, 500, 1000, 2000, 5000].find(m => score - base - bonus < m && score >= m);
+      if (crossed) lines.push(`🎉 Über ${crossed} Punkte in diesem Paket!`);
+      say(...lines);
+      const capNow = easyPts >= EASY_CAP && !wasCapped;
+      if (capNow) wasCapped = true;
       upd(); persist(); next();
+      maybeSuggest(capNow ? "cap" : "sure");
     } else {
-      const had = streak; streak = 0;
-      fbEl.textContent = "Leider falsch – versuch's nochmal.";
+      if (!wrong) { record(false, cur); shaky.add(kindOf(cur)); say(); }
+      if (!wrong) { wrong = true; const had = streak; streak = 0; upd(); if (had) persist(); }
+      fbEl.textContent = "Leider falsch. Versuch es nochmal – für diese Aufgabe gibt es aber keine Punkte mehr.";
       fbEl.className = "feedback bad";
-      upd(); if (had) persist();
+      const text = explain(input, btnIndex);
+      helpEl.replaceChildren(text ? h("div", { class: "msg help" }, h("b", {}, "Hilfe: "), mathText(text)) : null);
       if (btn) { btn.disabled = true; btn.classList.add("wrong"); }
+      drawMeta();
     }
   }
   function skip() {
+    if (!wrong) record(false, cur);
+    shaky.add(kindOf(cur)); say();
     const had = streak; streak = 0;
-    fbEl.replaceChildren("Lösung: ", mathText(solutionText()));
+    fbEl.replaceChildren("Lösung der letzten Aufgabe: ", mathText(solutionText()));
     fbEl.className = "feedback";
     upd(); if (had) persist();
     next();
   }
   function showTask() {
     qEl.replaceChildren(mathText(cur.q));
+    qEl.classList.toggle("long", String(cur.q).length > 40);
+    graphEl.replaceChildren();
+    if (cur.graph) graphEl.append(h("div", { class: "graph" }, graphSvg(cur.graph, false)));
+    if (cur.graphs) graphEl.append(h("div", { class: "graph-grid" },
+      cur.graphs.map(g => h("figure", {}, graphSvg(g.spec, true), h("figcaption", {}, g.label)))));
+    tipEl.replaceChildren(); helpEl.replaceChildren();
+    drawMeta();
     const skipBtn = h("button", { class: "secondary", onclick: skip }, "Überspringen");
     if (cur.type === "mc") {
-      const order = shuffle(cur.opts.map((_, i) => i));
+      const order = cur.keepOrder ? cur.opts.map((_, i) => i) : shuffle(cur.opts.map((_, i) => i));
       ansEl.replaceChildren(
-        h("div", { class: "mc" }, order.map(i => h("button", { onclick: ev => answer(i === Number(cur.correct), ev.currentTarget) }, mathText(cur.opts[i])))),
+        h("div", { class: "mc" }, order.map(i => h("button", { onclick: ev => answer(i === Number(cur.correct), ev.currentTarget, null, i) }, mathText(cur.opts[i])))),
         h("div", { class: "row" }, skipBtn));
     } else {
       const inp = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "Deine Antwort" });
-      const check = () => { if (inp.value.trim()) answer(numCorrect(inp.value, cur.a)); };
+      const check = () => {
+        const v = inp.value.trim(); if (!v) return;
+        const ok = isRight(v);
+        answer(ok, null, v);
+        if (!ok) inp.select();
+      };
       inp.addEventListener("keydown", e => { if (e.key === "Enter") check(); });
       ansEl.replaceChildren(inp, h("div", { class: "row" }, h("button", { onclick: check }, "Prüfen"), skipBtn));
-      inp.focus();
+      if (!cur.graph) inp.focus();
     }
   }
 
@@ -507,19 +1343,19 @@ async function play(pkgId) {
   render(h("div", { class: "grid" },
     h("section", { class: "card" },
       h("div", { class: "topbar" }, h("h2", {}, pkg.title), back()),
-      qEl, ansEl, fbEl,
+      qEl, graphEl, metaEl, tipEl, ansEl, fbEl, praiseEl, rankEl, suggestEl, helpEl,
       h("div", { class: "stats" },
         h("div", {}, sScore, h("span", {}, "Punkte")),
         h("div", {}, sStreak, h("span", {}, "Serie")),
         h("div", {}, sSolved, h("span", {}, "richtig")))),
     h("div", { class: "btn-list" },
       myDuels.map(d => card(`${d.title} · Ø Punkte`, duelBox(d, classNames || {}, { me: c }))),
-      boardCard(c, pkgId, pid))));
+      boardCard(c, pkgId, pid, onRows))));
   upd(); next();
 }
 
 /* Live-Rangliste (für Schüler und Beamer) */
-function boardCard(c, pkgId, me) {
+function boardCard(c, pkgId, me, onRows) {
   const list = h("ol", { class: "board" });
   const empty = h("p", { class: "hint" }, "Noch keine Einträge.");
   onMount(() => fb.onValue(fb.query(R(`scores/${c}/${pkgId}`), fb.orderByChild("score"), fb.limitToLast(50)), snap => {
@@ -535,6 +1371,7 @@ function boardCard(c, pkgId, me) {
         h("span", { class: "pts" }, String(pts)));
     }));
     empty.hidden = rows.length > 0;
+    if (onRows) onRows(rows);
   }, err => { empty.hidden = false; empty.textContent = "Rangliste nicht verfügbar (" + err.code + ")."; }));
   return h("aside", { class: "card" }, h("h2", {}, "Live-Rangliste"), list, empty);
 }
@@ -1022,7 +1859,7 @@ function packagesTab() {
   ];
 }
 
-const emptyTask = () => ({ type: "num", q: "", a: "", opts: ["", "", "", ""], correct: 0 });
+const emptyTask = () => ({ type: "num", q: "", a: "", opts: ["", "", "", ""], correct: 0, level: 2, tip: "", help: "" });
 
 function editPackage(id) {
   const src = id ? T.custom[id] : null;
@@ -1030,7 +1867,8 @@ function editPackage(id) {
     title: src?.title || "", description: src?.description || "",
     tasks: toArray(src?.tasks).map(t => ({
       type: t.type === "mc" ? "mc" : "num", q: t.q || "", a: t.a || "",
-      opts: [0, 1, 2, 3].map(i => toArray(t.opts)[i] || ""), correct: Number(t.correct) || 0
+      opts: [0, 1, 2, 3].map(i => toArray(t.opts)[i] || ""), correct: Number(t.correct) || 0,
+      level: Number(t.level) || 2, tip: t.tip || "", help: t.help || ""
     }))
   };
   if (!draft.tasks.length) draft.tasks.push(emptyTask());
@@ -1058,7 +1896,7 @@ function drawEditor(id, draft) {
 
   render(card(id ? "Paket bearbeiten" : "Neues Paket",
     label("Titel"), titleIn, label("Kurzbeschreibung (optional)"), descIn,
-    msg("Tipps: Hochzahlen mit ^ schreiben, z. B. x^2 oder e^{2x}. Bei Zahl-Antworten sind Kommazahlen (0,75) und Brüche (3/4) erlaubt; mehrere richtige Lösungen mit ; trennen (z. B. 2; -2). Bei Kommazahlen wird auf so viele Stellen genau verglichen, wie Sie in der Lösung angeben."),
+    msg("Tipps: Hochzahlen mit ^ schreiben, z. B. x^2 oder e^{2x}. Bei Zahl-Antworten sind Kommazahlen (0,75) und Brüche (3/4) erlaubt; mehrere richtige Lösungen mit ; trennen (z. B. 2; -2). Spaltenvektoren schreiben Sie als {{1;2;3}}. Bei Kommazahlen wird auf so viele Stellen genau verglichen, wie Sie in der Lösung angeben."),
     draft.tasks.map((t, i) => taskEditor(t, i, draft, redraw)),
     h("div", { class: "row" }, h("button", { class: "secondary", onclick: () => { draft.tasks.push(emptyTask()); redraw(); } }, "+ Aufgabe hinzufügen")),
     errBox,
@@ -1077,12 +1915,26 @@ function taskEditor(t, i, draft, redraw) {
        t.opts.map((o, j) => h("div", { class: "opt-row" },
          h("input", { type: "radio", name: `korrekt-${i}`, checked: t.correct === j, onchange: () => { t.correct = j; } }),
          h("input", { type: "text", value: o, placeholder: `Antwort ${j + 1}`, oninput: e => { t.opts[j] = e.target.value; } })))];
+  const levelSel = h("select", { onchange: e => { t.level = Number(e.target.value); } },
+    [[1, "leicht – 5 Punkte (zählt zum Limit für leichte Aufgaben)"], [2, "mittel – 10 Punkte"], [3, "schwer – 15 Punkte"]]
+      .map(([v, txt]) => h("option", { value: String(v), selected: t.level === v }, txt)));
+  const tipIn = h("textarea", { rows: "2", placeholder: "optional – z. B. „Denke an die binomische Formel.“ Ein Tipp kostet die Hälfte der Punkte.", oninput: e => { t.tip = e.target.value; } });
+  tipIn.value = t.tip;
+  const helpIn = h("textarea", { rows: "2", placeholder: "optional – wird nach einer falschen Antwort angezeigt (sonst der Tipp)", oninput: e => { t.help = e.target.value; } });
+  helpIn.value = t.help;
   return h("div", { class: "task-edit" },
     h("div", { class: "task-head" }, h("b", {}, `Aufgabe ${i + 1}`),
       h("button", { class: "danger small", onclick: () => { draft.tasks.splice(i, 1); if (!draft.tasks.length) draft.tasks.push(emptyTask()); redraw(); } }, "Entfernen")),
-    label("Aufgabenstellung"), q, label("Antworttyp"), typeSel, body);
+    label("Aufgabenstellung"), q, label("Antworttyp"), typeSel, body,
+    label("Schwierigkeit"), levelSel, label("Tipp auf Abruf"), tipIn, label("Hilfestellung bei falscher Antwort"), helpIn);
 }
 
+const extra = t => {   // optionale Felder nur speichern, wenn gesetzt
+  const o = { level: [1, 2, 3].includes(t.level) ? t.level : 2 };
+  if (t.tip.trim()) o.tip = t.tip.trim();
+  if (t.help.trim()) o.help = t.help.trim();
+  return o;
+};
 function validateDraft(draft) {
   const errors = [], tasks = [];
   if (!draft.title.trim()) errors.push("Bitte einen Titel eingeben.");
@@ -1094,13 +1946,13 @@ function validateDraft(draft) {
     if (t.type === "num") {
       const alts = t.a.split(";").map(s => s.trim()).filter(Boolean);
       if (!alts.length || alts.some(x => !Number.isFinite(parseNum(x)))) return errors.push(`Aufgabe ${n}: Die Lösung muss eine Zahl sein.`);
-      tasks.push({ type: "num", q, a: alts.join("; ") });
+      tasks.push({ type: "num", q, a: alts.join("; "), ...extra(t) });
     } else {
       const filled = t.opts.map((o, j) => ({ o: o.trim(), j })).filter(x => x.o);
       if (filled.length < 2) return errors.push(`Aufgabe ${n}: Mindestens zwei Antworten nötig.`);
       const ci = filled.findIndex(x => x.j === t.correct);
       if (ci < 0) return errors.push(`Aufgabe ${n}: Bitte die richtige Antwort markieren.`);
-      tasks.push({ type: "mc", q, opts: filled.map(x => x.o), correct: ci });
+      tasks.push({ type: "mc", q, opts: filled.map(x => x.o), correct: ci, ...extra(t) });
     }
   });
   if (!errors.length && !tasks.length) errors.push("Bitte mindestens eine Aufgabe eingeben.");
