@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mathe-Training</title>
+<style>
+  :root {
+    --bg: #f4f6fa; --card: #ffffff; --ink: #1d2433; --muted: #6b7489;
+    --accent: #2f6fde; --ok: #1f9d55; --bad: #d64545; --line: #e2e6ee; --soft: #eef2fb;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--ink); -webkit-text-size-adjust: 100%; }
+  header { padding: 14px 20px; background: var(--card); border-bottom: 1px solid var(--line);
+           display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  header h1 { font-size: 1.15rem; margin: 0; }
+  .pill { font-size: .85rem; padding: 4px 10px; border-radius: 999px; background: var(--soft); color: var(--muted); }
+  .pill.live { background: #e3f6eb; color: var(--ok); }
+  .pill.off { background: #fdeaea; color: var(--bad); }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+  .grid { display: grid; gap: 20px; grid-template-columns: 1fr 340px; align-items: start; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .card > h2 { font-size: 1.05rem; margin: 0 0 14px; }
+  h3 { font-size: .95rem; margin: 18px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  label { display: block; font-weight: 600; margin: 12px 0 6px; }
+  input[type=text], input[type=password], input[type=email], textarea, select {
+    width: 100%; font-size: 1.1rem; padding: 11px 13px; border: 2px solid var(--line); border-radius: 10px;
+    outline: none; font-family: inherit; background: #fff; color: var(--ink); }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  button, .btn-link { font-size: 1.05rem; padding: 11px 18px; border: 0; border-radius: 10px; background: var(--accent);
+           color: #fff; font-weight: 600; cursor: pointer; font-family: inherit; text-decoration: none; display: inline-block; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.secondary, .btn-link.secondary { background: var(--soft); color: var(--ink); }
+  button.danger { background: #fdeaea; color: var(--bad); }
+  button.small, .btn-link.small { font-size: .9rem; padding: 7px 12px; }
+  .row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+  .row > input { flex: 1; min-width: 180px; }
+  .msg { padding: 10px 14px; border-radius: 10px; background: var(--soft); margin: 10px 0; }
+  .msg.err { background: #fdeaea; color: #8a1f1f; }
+  .msg.ok { background: #e3f6eb; color: #145c33; }
+  .hint { color: var(--muted); font-size: .9rem; }
+  .btn-list { display: flex; flex-direction: column; gap: 10px; }
+  button.big { font-size: 1.2rem; padding: 16px; text-align: left; }
+  button.pkg { background: var(--soft); color: var(--ink); text-align: left; padding: 14px 16px;
+               display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+  .pkg-title { font-size: 1.1rem; }
+  .pkg-desc { grid-column: 1; color: var(--muted); font-weight: 400; font-size: .9rem; }
+  .pkg-pts { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--accent); }
+  .task { font-size: 2rem; font-weight: 700; text-align: center; margin: 22px 0; line-height: 1.35; }
+  .feedback { min-height: 1.6em; text-align: center; font-weight: 600; font-size: 1.05rem; margin-top: 10px; }
+  .feedback.ok { color: var(--ok); } .feedback.bad { color: var(--bad); }
+  .mc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 520px) { .mc { grid-template-columns: 1fr; } }
+  .mc button { background: var(--soft); color: var(--ink); font-size: 1.2rem; padding: 16px; }
+  .mc button.wrong { background: #fdeaea; color: var(--bad); }
+  .stats { display: flex; justify-content: space-around; text-align: center; margin-top: 18px; }
+  .stats b { display: block; font-size: 1.7rem; }
+  .stats span { color: var(--muted); font-size: .9rem; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .topbar h2 { margin: 0; font-size: 1.05rem; }
+  ol.board { list-style: none; margin: 0; padding: 0; }
+  ol.board li { display: flex; align-items: center; gap: 10px; padding: 9px 6px; border-bottom: 1px solid var(--line); }
+  ol.board li:last-child { border-bottom: 0; }
+  ol.board .rank { width: 2.2em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  ol.board .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  ol.board .pts { font-weight: 700; font-variant-numeric: tabular-nums; }
+  ol.board li.me { background: #eef4ff; border-radius: 8px; }
+  body.beamer main { max-width: 900px; }
+  body.beamer ol.board li { font-size: 1.7rem; padding: 14px 8px; }
+  body.beamer header h1 { font-size: 1.6rem; }
+  .tabs { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .tabs .spacer { flex: 1; }
+  .tabs button.active { background: var(--accent); color: #fff; }
+  .pkg-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+             padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .pkg-row label { margin: 0; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  .pkg-row input[type=checkbox] { width: 22px; height: 22px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tag { font-size: .75rem; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--muted); font-weight: 500; }
+  table.tbl { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  table.tbl th, table.tbl td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  table.tbl td:last-child { text-align: right; white-space: nowrap; }
+  .task-edit { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 14px; background: #fafbfd; }
+  .task-head { display: flex; justify-content: space-between; align-items: center; }
+  .opt-row { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+  .opt-row input[type=radio] { width: 22px; height: 22px; flex: none; }
+</style>
+<!-- Firebase-Zugangsdaten stehen in einer eigenen Datei, damit index.html später einfach ersetzt werden kann -->
+<script src="config.js"></script>
+</head>
+<body>
+<header>
+  <h1 id="title">Mathe-Training</h1>
+  <span id="status" class="pill">verbinde …</span>
+</header>
+<main id="app"></main>
+
+<script type="module">
+/* ======================================================================
+   Mathe-Training – Version 2
+   Klassen · Übungspakete · Spielstand pro Paket · Spitzname + PIN · Lehrerbereich
+   ====================================================================== */
+const SDK = "10.12.2";
+const POINTS_CORRECT = 10;   // Punkte pro richtiger Antwort
+const STREAK_BONUS = 5;      // Zusatzpunkte ...
+const STREAK_FROM = 3;       // ... ab so vielen richtigen Antworten in Folge
+
+/* ---------- Eingebaute Zufalls-Pakete (werden später um echte Themen ergänzt) ---------- */
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const GENERATORS = {
+  gen_test: {
+    title: "Test-Paket: Kopfrechnen",
+    description: "Platzhalter zum Ausprobieren der Technik",
+    make() {
+      const a = rnd(2, 12), b = rnd(2, 12);
+      if (Math.random() < 0.5) return { type: "num", q: `${a} · ${b} = ?`, a: String(a * b) };
+      const c = a + b, wrong = new Set();
+      while (wrong.size < 3) { const x = c + rnd(-4, 4); if (x !== c && x > 0) wrong.add(x); }
+      return { type: "mc", q: `${a} + ${b} = ?`, opts: [c, ...wrong].map(String), correct: 0 };
+    }
+  }
+};
+
+/* ---------- Hilfsfunktionen ---------- */
+const $ = id => document.getElementById(id);
+const appEl = $("app");
+const params = new URLSearchParams(location.search);
+
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat(Infinity)) {
+    if (c == null || c === false) continue;
+    e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return e;
+}
+const card = (title, ...kids) => h("section", { class: "card" }, title ? h("h2", {}, title) : null, ...kids);
+const msg = (text, kind) => h("div", { class: "msg " + (kind || "") }, text);
+const label = text => h("label", {}, text);
+
+/* Hochzahlen: x^2, e^{2x} → hochgestellt (sicher, ohne innerHTML) */
+function mathText(s) {
+  s = String(s ?? "");
+  const frag = document.createDocumentFragment();
+  const re = /\^(?:\{([^}]*)\}|(-?[A-Za-z0-9.,]+))/g;
+  let last = 0, m;
+  while ((m = re.exec(s))) {
+    if (m.index > last) frag.append(s.slice(last, m.index));
+    frag.append(h("sup", {}, m[1] !== undefined ? m[1] : m[2]));
+    last = re.lastIndex;
+  }
+  frag.append(s.slice(last));
+  return frag;
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+  return arr;
+}
+const toArray = x => Array.isArray(x) ? x.filter(Boolean) : Object.values(x || {});
+const cleanId = s => String(s || "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
+const cleanPkg = s => String(s || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+const keyOf = n => n.trim().toLowerCase().replace(/\s+/g, "_").replace(/[.#$\[\]\/]/g, "").slice(0, 30);
+const slug = s => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+                    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "klasse";
+const baseUrl = () => location.origin + location.pathname;
+const byName = obj => (a, b) => String(obj[a]?.name ?? obj[a]?.title ?? a).localeCompare(String(obj[b]?.name ?? obj[b]?.title ?? b), "de");
+const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const lsDel = k => { try { localStorage.removeItem(k); } catch {} };
+const setTitle = t => { $("title").textContent = t; document.title = t; };
+
+/* Zahlen vergleichen: Komma/Punkt, Brüche, mehrere Lösungen mit ; */
+function parseNum(s) {
+  s = String(s).trim().replace(/\s/g, "").replace(/,/g, ".");
+  const f = s.match(/^([-+]?\d+(?:\.\d+)?)\/([-+]?\d+(?:\.\d+)?)$/);
+  if (f) return Number(f[1]) / Number(f[2]);
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) return NaN;
+  return Number(s);
+}
+function numCorrect(input, answer) {
+  const x = parseNum(input);
+  if (!Number.isFinite(x)) return false;
+  return String(answer).split(";").some(alt => {
+    const y = parseNum(alt);
+    if (!Number.isFinite(y)) return false;
+    const norm = alt.trim().replace(/,/g, ".");
+    const dec = norm.includes("/") ? 0 : (norm.split(".")[1] || "").length;
+    const tol = dec > 0 ? 0.5 * 10 ** -dec + 1e-12 : 1e-9 * Math.max(1, Math.abs(y));
+    return Math.abs(x - y) <= tol;
+  });
+}
+
+/* Ansichten wechseln; Live-Abos werden beim Wechsel beendet */
+let unsubs = [], pending = [];
+const onMount = fn => pending.push(fn);
+function render(...nodes) {
+  unsubs.forEach(f => { try { f(); } catch {} });
+  unsubs = [];
+  appEl.replaceChildren(...nodes);
+  const p = pending; pending = [];
+  p.forEach(fn => { const u = fn(); if (typeof u === "function") unsubs.push(u); });
+}
+
+/* ---------- Firebase ---------- */
+let fb, db, auth;
+const R = p => p ? fb.ref(db, p) : fb.ref(db);
+const val = async p => (await fb.get(R(p))).val();
+const uid = () => auth.currentUser?.uid;
+
+async function main() {
+  const cfg = window.FIREBASE_CONFIG;
+  if (!cfg || !cfg.apiKey || !cfg.databaseURL) {
+    $("status").textContent = "nicht eingerichtet"; $("status").className = "pill off";
+    render(card("Einrichtung fehlt", msg("Die Datei config.js fehlt oder ist unvollständig (apiKey und databaseURL werden benötigt). Bitte config.js neben index.html hochladen.", "err")));
+    return;
+  }
+  try {
+    const [A, D, F] = await Promise.all([
+      import(`https://www.gstatic.com/firebasejs/${SDK}/firebase-app.js`),
+      import(`https://www.gstatic.com/firebasejs/${SDK}/firebase-auth.js`),
+      import(`https://www.gstatic.com/firebasejs/${SDK}/firebase-database.js`)
+    ]);
+    fb = { ...D, ...F };
+    const app = A.initializeApp(cfg);
+    auth = D.getAuth(app);
+    db = F.getDatabase(app);
+    await new Promise(res => { const un = D.onAuthStateChanged(auth, () => { un(); res(); }); });
+    fb.onValue(R(".info/connected"), s => {
+      $("status").textContent = s.val() ? "online" : "offline";
+      $("status").className = "pill " + (s.val() ? "live" : "off");
+    });
+  } catch (e) {
+    console.error(e);
+    $("status").textContent = "Fehler"; $("status").className = "pill off";
+    render(card("Verbindungsfehler", msg("Firebase konnte nicht geladen werden: " + (e.code || e.message), "err")));
+    return;
+  }
+  window.addEventListener("hashchange", route);
+  route();
+}
+
+function route() {
+  document.body.classList.remove("beamer");
+  if (location.hash === "#lehrer") return teacherStart();
+  const k = cleanId(params.get("klasse")), p = cleanPkg(params.get("paket"));
+  if (params.get("beamer") === "1" && k && p) return beamerView(k, p);
+  return studentStart();
+}
+
+async function loadPackage(id) {
+  const g = GENERATORS[id];
+  if (g) return { id, title: g.title, description: g.description || "", gen: g.make };
+  const p = await val(`customPackages/${id}`).catch(() => null);
+  if (!p) return null;
+  return { id, title: p.title || "Ohne Titel", description: p.description || "", tasks: toArray(p.tasks) };
+}
+
+/* ======================================================================
+   SCHÜLER
+   ====================================================================== */
+const S = { classId: null, className: "", pid: null, pname: "" };
+
+async function ensureUser() {
+  if (!auth.currentUser) await fb.signInAnonymously(auth);
+}
+
+async function studentStart() {
+  setTitle("Mathe-Training");
+  try { await ensureUser(); }
+  catch (e) { return render(card("Fehler", msg("Anmeldung bei Firebase fehlgeschlagen (" + (e.code || e.message) + "). Ist die Anmeldemethode „Anonym“ aktiviert?", "err"))); }
+  const k = cleanId(params.get("klasse"));
+  return k ? openClass(k) : classPicker();
+}
+
+async function classPicker() {
+  render(card("Klasse wählen", msg("Lade …")));
+  const classes = (await val("classes").catch(() => null)) || {};
+  const ids = Object.keys(classes).sort(byName(classes));
+  if (!ids.length) return render(card("Klasse wählen", msg("Es wurden noch keine Klassen angelegt.")));
+  render(card("Klasse wählen", h("div", { class: "btn-list" },
+    ids.map(id => h("button", { class: "big secondary", onclick: () => openClass(id) }, String(classes[id].name || id))))));
+}
+
+async function openClass(id) {
+  render(card(null, msg("Lade …")));
+  const c = await val(`classes/${id}`).catch(() => null);
+  if (!c) return render(card("Klasse nicht gefunden", msg("Diese Klasse gibt es nicht (mehr). Bitte den Link prüfen.", "err")));
+  S.classId = id; S.className = String(c.name || id);
+  setTitle("Mathe-Training · " + S.className);
+  const saved = lsGet(`mt-player-${id}`);
+  if (saved) {
+    const reg = await fb.get(R(`devices/${id}/${saved}/${uid()}`)).catch(() => null);
+    const name = reg && reg.exists() ? await val(`players/${id}/${saved}/name`).catch(() => null) : null;
+    if (name) { S.pid = saved; S.pname = name; return packageList(); }
+    lsDel(`mt-player-${id}`);
+  }
+  loginView();
+}
+
+function loginView(info) {
+  const nameIn = h("input", { type: "text", maxlength: "20", placeholder: "z. B. Mathe-Fuchs", autocomplete: "off", autocapitalize: "off" });
+  const pinIn = h("input", { type: "password", inputmode: "numeric", maxlength: "4", placeholder: "4 Ziffern", autocomplete: "off" });
+  const box = h("div", {}, info ? msg(info, "err") : null);
+  const btn = h("button", { onclick: go }, "Weiter");
+  const say = (t, kind = "err") => box.replaceChildren(msg(t, kind));
+  pinIn.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+
+  async function go() {
+    const name = nameIn.value.trim().replace(/\s+/g, " ").slice(0, 20);
+    const pid = keyOf(name), pin = pinIn.value.trim();
+    if (!name || !pid) return say("Bitte einen Spitznamen eingeben.");
+    if (!/^\d{4}$/.test(pin)) return say("Die PIN muss aus genau 4 Ziffern bestehen.");
+    btn.disabled = true;
+    try {
+      const existing = await val(`players/${S.classId}/${pid}/name`);
+      if (existing) {
+        try { await fb.set(R(`devices/${S.classId}/${pid}/${uid()}`), pin); }
+        catch { return say("Die PIN passt nicht zu diesem Namen. Wenn du sie vergessen hast, frag deine Lehrkraft."); }
+        return loggedIn(pid, existing);
+      }
+      confirmNew(name, pid, pin);
+    } catch (e) {
+      console.error(e); say("Fehler: " + (e.code || e.message));
+    } finally { btn.disabled = false; }
+  }
+
+  render(card("Anmelden · " + S.className,
+    h("p", { class: "hint" }, "Kein Konto nötig: Wähle einen Spitznamen und eine 4-stellige PIN. Damit findest du deinen Spielstand auf jedem Gerät wieder. Bitte keinen echten Namen verwenden."),
+    label("Spitzname"), nameIn, label("PIN"), pinIn, box, h("div", { class: "row" }, btn)));
+  nameIn.focus();
+}
+
+function confirmNew(name, pid, pin) {
+  const c = S.classId;
+  const yes = h("button", { onclick: async () => {
+    yes.disabled = true;
+    try {
+      await fb.set(R(`secrets/${c}/${pid}/pin`), pin).catch(() => {});   // existiert evtl. schon
+      await fb.set(R(`devices/${c}/${pid}/${uid()}`), pin);               // schlägt fehl, wenn PIN nicht passt
+      await fb.set(R(`players/${c}/${pid}/name`), name).catch(() => {});
+      const finalName = await val(`players/${c}/${pid}/name`);
+      loggedIn(pid, finalName || name);
+    } catch (e) {
+      console.error(e);
+      loginView("Das hat nicht geklappt – vielleicht hat gerade jemand anderes diesen Namen gewählt. Bitte nochmal versuchen.");
+    }
+  } }, "Ja, neu anlegen");
+  render(card("Neuer Spitzname",
+    h("p", {}, `Den Namen „${name}“ gibt es in dieser Klasse noch nicht. Möchtest du ihn neu anlegen?`),
+    msg("Merke dir deine PIN gut – du brauchst sie, um deinen Spielstand wiederzufinden.", "ok"),
+    h("div", { class: "row" }, yes, h("button", { class: "secondary", onclick: () => loginView() }, "Zurück"))));
+}
+
+function loggedIn(pid, name) {
+  S.pid = pid; S.pname = String(name);
+  lsSet(`mt-player-${S.classId}`, pid);
+  packageList();
+}
+
+async function logout() {
+  await fb.remove(R(`devices/${S.classId}/${S.pid}/${uid()}`)).catch(() => {});
+  lsDel(`mt-player-${S.classId}`);
+  S.pid = null; S.pname = "";
+  loginView();
+}
+
+async function sessionLost() {
+  lsDel(`mt-player-${S.classId}`);
+  S.pid = null;
+  loginView("Bitte melde dich erneut an (z. B. weil deine PIN zurückgesetzt wurde).");
+}
+
+async function packageList() {
+  render(card(null, msg("Lade Übungspakete …")));
+  const cls = await val(`classes/${S.classId}`).catch(() => null);
+  if (!cls) return render(card("Klasse nicht gefunden", msg("Diese Klasse gibt es nicht mehr.", "err")));
+  const pkgs = (await Promise.all(Object.keys(cls.packages || {}).map(loadPackage))).filter(Boolean)
+    .sort((a, b) => a.title.localeCompare(b.title, "de"));
+  const pts = await Promise.all(pkgs.map(p => val(`scores/${S.classId}/${p.id}/${S.pid}/score`).catch(() => null)));
+  const list = pkgs.length
+    ? h("div", { class: "btn-list" }, pkgs.map((p, i) => h("button", { class: "pkg", onclick: () => play(p.id) },
+        h("span", { class: "pkg-title" }, p.title),
+        h("span", { class: "pkg-pts" }, `${Number(pts[i]) || 0} Punkte`),
+        p.description ? h("span", { class: "pkg-desc" }, p.description) : null)))
+    : msg("Für deine Klasse sind noch keine Übungspakete freigeschaltet.");
+  render(card(`Hallo ${S.pname}!`,
+    h("p", { class: "hint" }, "Wähle ein Übungspaket. Dein Spielstand wird in jedem Paket automatisch gespeichert."),
+    list,
+    h("div", { class: "row" }, h("button", { class: "secondary", onclick: logout }, "Abmelden"))));
+}
+
+async function play(pkgId) {
+  render(card(null, msg("Lade …")));
+  const pkg = await loadPackage(pkgId);
+  if (!pkg) return packageList();
+  const back = () => h("button", { class: "secondary small", onclick: packageList }, "← Pakete");
+  if (!pkg.gen && !pkg.tasks.length) return render(card(pkg.title, msg("Dieses Paket enthält noch keine Aufgaben."), back()));
+
+  const c = S.classId, pid = S.pid;
+  const base = `scores/${c}/${pkgId}/${pid}`;
+  const st = await val(base).catch(() => null);
+  let score = Number(st?.score) || 0, solved = Number(st?.solved) || 0, streak = Number(st?.streak) || 0;
+  const save = () => fb.set(R(base), { name: S.pname, score, solved, streak, updated: fb.serverTimestamp() });
+  if (!st) {
+    try { await save(); }
+    catch (e) {
+      console.error(e);
+      const reg = await fb.get(R(`devices/${c}/${pid}/${uid()}`)).catch(() => null);
+      if (reg && !reg.exists()) return sessionLost();
+      return render(card(pkg.title, msg("Der Spielstand kann nicht gespeichert werden. Ist das Paket noch freigeschaltet?", "err"), back()));
+    }
+  }
+
+  function persist() {
+    save().catch(async e => {
+      console.error(e);
+      const reg = await fb.get(R(`devices/${c}/${pid}/${uid()}`)).catch(() => null);
+      if (reg && !reg.exists()) return sessionLost();
+      const s = await val(base).catch(() => null);   // mit dem Server abgleichen (z. B. nach Zurücksetzen der Rangliste)
+      score = Number(s?.score) || 0; solved = Number(s?.solved) || 0; streak = Number(s?.streak) || 0;
+      upd();
+    });
+  }
+
+  const qEl = h("div", { class: "task" });
+  const ansEl = h("div", {});
+  const fbEl = h("div", { class: "feedback" });
+  const sScore = h("b", {}), sStreak = h("b", {}), sSolved = h("b", {});
+  const upd = () => { sScore.textContent = score; sStreak.textContent = streak; sSolved.textContent = solved; };
+  let queue = [], cur = null;
+
+  function next() {
+    if (pkg.gen) cur = pkg.gen();
+    else { if (!queue.length) queue = shuffle(pkg.tasks.slice()); cur = queue.pop(); }
+    showTask();
+  }
+  function solutionText() {
+    return cur.type === "mc" ? String(cur.opts[cur.correct]) : String(cur.a).split(";").map(s => s.trim()).join(" oder ");
+  }
+  function answer(ok, btn) {
+    if (ok) {
+      streak++; solved++;
+      const gain = POINTS_CORRECT + (streak >= STREAK_FROM ? STREAK_BONUS : 0);
+      score += gain;
+      fbEl.textContent = `Richtig! +${gain}` + (streak >= STREAK_FROM ? " (Serienbonus)" : "");
+      fbEl.className = "feedback ok";
+      upd(); persist(); next();
+    } else {
+      const had = streak; streak = 0;
+      fbEl.textContent = "Leider falsch – versuch's nochmal.";
+      fbEl.className = "feedback bad";
+      upd(); if (had) persist();
+      if (btn) { btn.disabled = true; btn.classList.add("wrong"); }
+    }
+  }
+  function skip() {
+    const had = streak; streak = 0;
+    fbEl.replaceChildren("Lösung: ", mathText(solutionText()));
+    fbEl.className = "feedback";
+    upd(); if (had) persist();
+    next();
+  }
+  function showTask() {
+    qEl.replaceChildren(mathText(cur.q));
+    const skipBtn = h("button", { class: "secondary", onclick: skip }, "Überspringen");
+    if (cur.type === "mc") {
+      const order = shuffle(cur.opts.map((_, i) => i));
+      ansEl.replaceChildren(
+        h("div", { class: "mc" }, order.map(i => h("button", { onclick: ev => answer(i === Number(cur.correct), ev.currentTarget) }, mathText(cur.opts[i])))),
+        h("div", { class: "row" }, skipBtn));
+    } else {
+      const inp = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "Deine Antwort" });
+      const check = () => { if (inp.value.trim()) answer(numCorrect(inp.value, cur.a)); };
+      inp.addEventListener("keydown", e => { if (e.key === "Enter") check(); });
+      ansEl.replaceChildren(inp, h("div", { class: "row" }, h("button", { onclick: check }, "Prüfen"), skipBtn));
+      inp.focus();
+    }
+  }
+
+  render(h("div", { class: "grid" },
+    h("section", { class: "card" },
+      h("div", { class: "topbar" }, h("h2", {}, pkg.title), back()),
+      qEl, ansEl, fbEl,
+      h("div", { class: "stats" },
+        h("div", {}, sScore, h("span", {}, "Punkte")),
+        h("div", {}, sStreak, h("span", {}, "Serie")),
+        h("div", {}, sSolved, h("span", {}, "richtig")))),
+    boardCard(c, pkgId, pid)));
+  upd(); next();
+}
+
+/* Live-Rangliste (für Schüler und Beamer) */
+function boardCard(c, pkgId, me) {
+  const list = h("ol", { class: "board" });
+  const empty = h("p", { class: "hint" }, "Noch keine Einträge.");
+  onMount(() => fb.onValue(fb.query(R(`scores/${c}/${pkgId}`), fb.orderByChild("score"), fb.limitToLast(50)), snap => {
+    const rows = [];
+    snap.forEach(ch => { rows.push({ id: ch.key, ...ch.val() }); });
+    rows.sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0) || String(a.name).localeCompare(String(b.name), "de"));
+    list.replaceChildren(...rows.map(r => {
+      const pts = Number(r.score) || 0;
+      const rank = 1 + rows.filter(x => (Number(x.score) || 0) > pts).length;
+      return h("li", { class: r.id === me ? "me" : null },
+        h("span", { class: "rank" }, rank + "."),
+        h("span", { class: "name" }, String(r.name ?? "?")),
+        h("span", { class: "pts" }, String(pts)));
+    }));
+    empty.hidden = rows.length > 0;
+  }, err => { empty.hidden = false; empty.textContent = "Rangliste nicht verfügbar (" + err.code + ")."; }));
+  return h("aside", { class: "card" }, h("h2", {}, "Live-Rangliste"), list, empty);
+}
+
+async function beamerView(c, pkgId) {
+  document.body.classList.add("beamer");
+  const [cls, pkg] = await Promise.all([val(`classes/${c}`).catch(() => null), loadPackage(pkgId)]);
+  setTitle(`${cls?.name || c} · ${pkg?.title || pkgId}`);
+  render(boardCard(c, pkgId, null));
+}
+
+/* ======================================================================
+   LEHRERBEREICH  (Adresse: …/index.html#lehrer)
+   ====================================================================== */
+const T = { tab: "klassen", open: {}, classes: {}, custom: {} };
+
+function authError(e) {
+  const m = {
+    "auth/invalid-credential": "E-Mail oder Passwort ist falsch.",
+    "auth/wrong-password": "E-Mail oder Passwort ist falsch.",
+    "auth/user-not-found": "Zu dieser E-Mail gibt es noch kein Konto.",
+    "auth/invalid-email": "Die E-Mail-Adresse ist ungültig.",
+    "auth/email-already-in-use": "Zu dieser E-Mail gibt es bereits ein Konto – bitte „Anmelden“ wählen.",
+    "auth/weak-password": "Das Passwort muss mindestens 6 Zeichen haben.",
+    "auth/operation-not-allowed": "In Firebase ist die Anmeldemethode „E-Mail/Passwort“ noch nicht aktiviert.",
+    "auth/too-many-requests": "Zu viele Versuche – bitte kurz warten."
+  };
+  return m[e.code] || ("Fehler: " + (e.code || e.message));
+}
+
+async function teacherStart() {
+  setTitle("Mathe-Training · Lehrerbereich");
+  const u = auth.currentUser;
+  if (!u || u.isAnonymous) return teacherLogin();
+  render(card(null, msg("Lade …")));
+  let adminUid;
+  try { adminUid = await val("config/adminUid"); }
+  catch (e) { return render(card("Fehler", msg("Zugriff verweigert – sind die neuen Datenbank-Regeln veröffentlicht? (" + (e.code || e.message) + ")", "err"))); }
+  if (!adminUid) return teacherClaim();
+  if (adminUid !== u.uid) return render(card("Lehrerbereich",
+    msg(`Das Konto ${u.email} ist nicht als Lehrkraft eingetragen.`, "err"),
+    h("div", { class: "row" }, h("button", { class: "secondary", onclick: async () => { await fb.signOut(auth); teacherStart(); } }, "Abmelden"))));
+  return teacherDash();
+}
+
+function teacherLogin() {
+  const em = h("input", { type: "email", autocomplete: "username", placeholder: "E-Mail" });
+  const pw = h("input", { type: "password", autocomplete: "current-password", placeholder: "mindestens 6 Zeichen" });
+  const box = h("div", {});
+  const doIt = async create => {
+    box.replaceChildren();
+    try {
+      if (create) await fb.createUserWithEmailAndPassword(auth, em.value.trim(), pw.value);
+      else await fb.signInWithEmailAndPassword(auth, em.value.trim(), pw.value);
+      teacherStart();
+    } catch (e) { box.replaceChildren(msg(authError(e), "err")); }
+  };
+  pw.addEventListener("keydown", e => { if (e.key === "Enter") doIt(false); });
+  render(card("Lehrerbereich – Anmeldung",
+    label("E-Mail"), em, label("Passwort"), pw, box,
+    h("div", { class: "row" },
+      h("button", { onclick: () => doIt(false) }, "Anmelden"),
+      h("button", { class: "secondary", onclick: () => doIt(true) }, "Neues Lehrerkonto anlegen")),
+    h("p", { class: "hint" }, "Das Lehrerkonto legen Sie nur einmal an. Danach melden Sie sich hier mit E-Mail und Passwort an.")));
+}
+
+function teacherClaim() {
+  const u = auth.currentUser;
+  const btn = h("button", { onclick: async () => {
+    btn.disabled = true;
+    try { await fb.set(R("config/adminUid"), u.uid); teacherDash(); }
+    catch (e) { btn.disabled = false; alert("Einrichten fehlgeschlagen: " + (e.code || e.message)); }
+  } }, "Lehrerbereich einrichten");
+  render(card("Lehrerbereich einrichten",
+    h("p", {}, `Es ist noch keine Lehrkraft eingetragen. Soll das Konto ${u.email} die Lehrkraft werden?`),
+    msg("Danach kann nur dieses Konto Klassen und Pakete verwalten."),
+    h("div", { class: "row" }, btn)));
+}
+
+async function teacherDash() {
+  render(card(null, msg("Lade …")));
+  try {
+    const [classes, custom] = await Promise.all([val("classes"), val("customPackages")]);
+    T.classes = classes || {}; T.custom = custom || {};
+  } catch (e) { return render(card("Fehler", msg("Laden fehlgeschlagen: " + (e.code || e.message), "err"))); }
+  const tabBtn = (id, text) => h("button", { class: "secondary " + (T.tab === id ? "active" : ""), onclick: () => { T.tab = id; teacherDash(); } }, text);
+  render(
+    h("div", { class: "tabs" }, tabBtn("klassen", "Klassen"), tabBtn("pakete", "Übungspakete"),
+      h("span", { class: "spacer" }), h("span", { class: "hint" }, auth.currentUser.email || ""),
+      h("button", { class: "secondary small", onclick: async () => { await fb.signOut(auth); teacherStart(); } }, "Abmelden")),
+    ...(T.tab === "klassen" ? classesTab() : packagesTab()));
+}
+
+function allPackages() {
+  const list = Object.entries(GENERATORS).map(([id, g]) => ({ id, title: g.title, builtin: true }));
+  Object.keys(T.custom).sort(byName(T.custom)).forEach(id => list.push({ id, title: T.custom[id].title || "Ohne Titel", builtin: false }));
+  return list;
+}
+
+function classesTab() {
+  const nameIn = h("input", { type: "text", maxlength: "40", placeholder: "z. B. 10b oder Basisfach J1" });
+  const add = async () => {
+    const name = nameIn.value.trim();
+    if (!name) return nameIn.focus();
+    const base = slug(name); let id = base, n = 2;
+    while (T.classes[id]) id = `${base}-${n++}`;
+    try { await fb.set(R(`classes/${id}`), { name, created: fb.serverTimestamp() }); teacherDash(); }
+    catch (e) { alert("Anlegen fehlgeschlagen: " + (e.code || e.message)); }
+  };
+  nameIn.addEventListener("keydown", e => { if (e.key === "Enter") add(); });
+  const ids = Object.keys(T.classes).sort(byName(T.classes));
+  return [
+    card("Neue Klasse anlegen", h("div", { class: "row" }, nameIn, h("button", { onclick: add }, "Anlegen"))),
+    ...(ids.length ? ids.map(classCard) : [card(null, msg("Noch keine Klassen angelegt."))])
+  ];
+}
+
+function classCard(id) {
+  const c = T.classes[id];
+  const enabled = c.packages || {};
+  const link = `${baseUrl()}?klasse=${encodeURIComponent(id)}`;
+  const linkIn = h("input", { type: "text", readonly: true, value: link, onclick: e => e.target.select() });
+  const copyBtn = h("button", { class: "secondary small", onclick: async () => {
+    try { await navigator.clipboard.writeText(link); copyBtn.textContent = "Kopiert ✓"; } catch { linkIn.select(); }
+  } }, "Kopieren");
+
+  const pkgs = allPackages();
+  const rows = pkgs.map(p => {
+    const on = !!enabled[p.id];
+    const cb = h("input", { type: "checkbox", checked: on, onchange: async e => {
+      try { await fb.set(R(`classes/${id}/packages/${p.id}`), e.target.checked ? true : null); }
+      catch (err) { alert("Speichern fehlgeschlagen: " + (err.code || err.message)); }
+      teacherDash();
+    } });
+    return h("div", { class: "pkg-row" },
+      h("label", {}, cb, p.title, h("span", { class: "tag" }, p.builtin ? "Zufall" : "eigenes")),
+      on ? h("span", { class: "actions" },
+        h("a", { class: "btn-link secondary small", target: "_blank", href: `${baseUrl()}?klasse=${encodeURIComponent(id)}&paket=${encodeURIComponent(p.id)}&beamer=1` }, "Beamer-Rangliste"),
+        h("button", { class: "danger small", onclick: async () => {
+          if (!confirm(`Rangliste von „${p.title}“ in ${c.name} wirklich zurücksetzen? Alle Punkte in diesem Paket gehen verloren.`)) return;
+          try { await fb.remove(R(`scores/${id}/${p.id}`)); alert("Rangliste wurde zurückgesetzt."); }
+          catch (err) { alert("Fehlgeschlagen: " + (err.code || err.message)); }
+        } }, "Zurücksetzen")) : null);
+  });
+
+  const studentsBox = h("div", {});
+  if (T.open[id]) onMount(() => { loadStudents(id, studentsBox); });
+
+  return card(String(c.name || id),
+    label("Link für die Schüler"),
+    h("div", { class: "row" }, linkIn, copyBtn, h("a", { class: "btn-link secondary small", href: link, target: "_blank" }, "Öffnen")),
+    h("h3", {}, "Übungspakete freischalten"),
+    rows.length ? rows : msg("Noch keine Pakete vorhanden."),
+    h("h3", {}, "Schüler"),
+    h("button", { class: "secondary small", onclick: () => { T.open[id] = !T.open[id]; teacherDash(); } },
+      T.open[id] ? "Schülerliste schließen" : "Schüler verwalten (PINs)"),
+    studentsBox,
+    h("div", { class: "row" }, h("button", { class: "danger small", onclick: () => deleteClass(id) }, "Klasse löschen")));
+}
+
+async function loadStudents(c, box) {
+  box.replaceChildren(msg("Lade …"));
+  try {
+    const [players, secrets] = await Promise.all([val(`players/${c}`), val(`secrets/${c}`)]);
+    const P = players || {};
+    const ids = Object.keys(P).sort(byName(P));
+    if (!ids.length) return box.replaceChildren(msg("Noch keine Schüler angemeldet."));
+    box.replaceChildren(h("table", { class: "tbl" },
+      h("tr", {}, h("th", {}, "Spitzname"), h("th", {}, "PIN"), h("th", {}, "")),
+      ids.map(pid => h("tr", {},
+        h("td", {}, String(P[pid].name || pid)),
+        h("td", {}, String(secrets?.[pid]?.pin || "–")),
+        h("td", {},
+          h("button", { class: "secondary small", onclick: () => resetPin(c, pid, P[pid].name) }, "Neue PIN"), " ",
+          h("button", { class: "danger small", onclick: () => deleteStudent(c, pid, P[pid].name) }, "Löschen"))))));
+  } catch (e) { box.replaceChildren(msg("Fehler beim Laden: " + (e.code || e.message), "err")); }
+}
+
+async function resetPin(c, pid, name) {
+  const pin = prompt(`Neue 4-stellige PIN für „${name}“:`);
+  if (pin == null) return;
+  if (!/^\d{4}$/.test(pin.trim())) return alert("Die PIN muss aus genau 4 Ziffern bestehen.");
+  try {
+    await fb.update(R(), { [`secrets/${c}/${pid}/pin`]: pin.trim(), [`devices/${c}/${pid}`]: null });
+    teacherDash();
+  } catch (e) { alert("Fehlgeschlagen: " + (e.code || e.message)); }
+}
+
+async function deleteStudent(c, pid, name) {
+  if (!confirm(`„${name}“ mit allen Punkten löschen?`)) return;
+  try {
+    const scores = (await val(`scores/${c}`)) || {};
+    const upd = { [`players/${c}/${pid}`]: null, [`secrets/${c}/${pid}`]: null, [`devices/${c}/${pid}`]: null };
+    Object.keys(scores).forEach(pkg => { upd[`scores/${c}/${pkg}/${pid}`] = null; });
+    await fb.update(R(), upd);
+    teacherDash();
+  } catch (e) { alert("Fehlgeschlagen: " + (e.code || e.message)); }
+}
+
+async function deleteClass(c) {
+  const name = T.classes[c]?.name || c;
+  if (!confirm(`Klasse „${name}“ mit allen Schülern und Ranglisten endgültig löschen?`)) return;
+  try {
+    await fb.update(R(), { [`classes/${c}`]: null, [`players/${c}`]: null, [`secrets/${c}`]: null, [`devices/${c}`]: null, [`scores/${c}`]: null });
+    teacherDash();
+  } catch (e) { alert("Fehlgeschlagen: " + (e.code || e.message)); }
+}
+
+function packagesTab() {
+  const ids = Object.keys(T.custom).sort(byName(T.custom));
+  const custom = ids.map(id => {
+    const p = T.custom[id];
+    return h("div", { class: "pkg-row" },
+      h("span", {}, String(p.title || "Ohne Titel"), " ", h("span", { class: "hint" }, `· ${toArray(p.tasks).length} Aufgaben`)),
+      h("span", { class: "actions" },
+        h("button", { class: "secondary small", onclick: () => editPackage(id) }, "Bearbeiten"),
+        h("button", { class: "danger small", onclick: () => deletePackage(id) }, "Löschen")));
+  });
+  const builtins = Object.values(GENERATORS).map(g => h("div", { class: "pkg-row" }, h("span", {}, g.title), h("span", { class: "hint" }, g.description || "")));
+  return [
+    card("Eigene Übungspakete",
+      custom.length ? custom : msg("Noch keine eigenen Pakete."),
+      h("div", { class: "row" }, h("button", { onclick: () => editPackage(null) }, "Neues Paket erstellen")),
+      h("p", { class: "hint" }, "Freischalten für eine Klasse: im Reiter „Klassen“ das Häkchen beim Paket setzen.")),
+    card("Eingebaute Zufalls-Pakete", builtins,
+      h("p", { class: "hint" }, "Diese Pakete erzeugen bei jeder Aufgabe neue Zahlen. Weitere Themen werden ergänzt."))
+  ];
+}
+
+const emptyTask = () => ({ type: "num", q: "", a: "", opts: ["", "", "", ""], correct: 0 });
+
+function editPackage(id) {
+  const src = id ? T.custom[id] : null;
+  const draft = {
+    title: src?.title || "", description: src?.description || "",
+    tasks: toArray(src?.tasks).map(t => ({
+      type: t.type === "mc" ? "mc" : "num", q: t.q || "", a: t.a || "",
+      opts: [0, 1, 2, 3].map(i => toArray(t.opts)[i] || ""), correct: Number(t.correct) || 0
+    }))
+  };
+  if (!draft.tasks.length) draft.tasks.push(emptyTask());
+  drawEditor(id, draft);
+}
+
+function drawEditor(id, draft) {
+  const redraw = () => drawEditor(id, draft);
+  const titleIn = h("input", { type: "text", maxlength: "60", value: draft.title, placeholder: "z. B. Ableitungen – Grundregeln", oninput: e => { draft.title = e.target.value; } });
+  const descIn = h("input", { type: "text", maxlength: "120", value: draft.description, placeholder: "z. B. Potenz- und Summenregel", oninput: e => { draft.description = e.target.value; } });
+  const errBox = h("div", {});
+  const saveBtn = h("button", { onclick: async () => {
+    const res = validateDraft(draft);
+    if (res.errors.length) return errBox.replaceChildren(msg(res.errors.join(" "), "err"));
+    saveBtn.disabled = true;
+    try {
+      const pid = id || fb.push(R("customPackages")).key;
+      await fb.set(R(`customPackages/${pid}`), { title: draft.title.trim(), description: draft.description.trim(), tasks: res.tasks, updated: fb.serverTimestamp() });
+      T.tab = "pakete"; teacherDash();
+    } catch (e) { saveBtn.disabled = false; errBox.replaceChildren(msg("Speichern fehlgeschlagen: " + (e.code || e.message), "err")); }
+  } }, "Speichern");
+
+  render(card(id ? "Paket bearbeiten" : "Neues Paket",
+    label("Titel"), titleIn, label("Kurzbeschreibung (optional)"), descIn,
+    msg("Tipps: Hochzahlen mit ^ schreiben, z. B. x^2 oder e^{2x}. Bei Zahl-Antworten sind Kommazahlen (0,75) und Brüche (3/4) erlaubt; mehrere richtige Lösungen mit ; trennen (z. B. 2; -2). Bei Kommazahlen wird auf so viele Stellen genau verglichen, wie Sie in der Lösung angeben."),
+    draft.tasks.map((t, i) => taskEditor(t, i, draft, redraw)),
+    h("div", { class: "row" }, h("button", { class: "secondary", onclick: () => { draft.tasks.push(emptyTask()); redraw(); } }, "+ Aufgabe hinzufügen")),
+    errBox,
+    h("div", { class: "row" }, saveBtn, h("button", { class: "secondary", onclick: () => { T.tab = "pakete"; teacherDash(); } }, "Abbrechen"))));
+}
+
+function taskEditor(t, i, draft, redraw) {
+  const q = h("textarea", { rows: "2", placeholder: "z. B. Bestimme f'(2) für f(x) = x^3", oninput: e => { t.q = e.target.value; } });
+  q.value = t.q;
+  const typeSel = h("select", { onchange: e => { t.type = e.target.value; redraw(); } },
+    h("option", { value: "num", selected: t.type === "num" }, "Zahl eintippen"),
+    h("option", { value: "mc", selected: t.type === "mc" }, "Multiple Choice"));
+  const body = t.type === "num"
+    ? [label("Lösung"), h("input", { type: "text", value: t.a, placeholder: "z. B. 12 oder 0,75 oder 3/4", oninput: e => { t.a = e.target.value; } })]
+    : [label("Antwortmöglichkeiten (richtige anklicken)"),
+       t.opts.map((o, j) => h("div", { class: "opt-row" },
+         h("input", { type: "radio", name: `korrekt-${i}`, checked: t.correct === j, onchange: () => { t.correct = j; } }),
+         h("input", { type: "text", value: o, placeholder: `Antwort ${j + 1}`, oninput: e => { t.opts[j] = e.target.value; } })))];
+  return h("div", { class: "task-edit" },
+    h("div", { class: "task-head" }, h("b", {}, `Aufgabe ${i + 1}`),
+      h("button", { class: "danger small", onclick: () => { draft.tasks.splice(i, 1); if (!draft.tasks.length) draft.tasks.push(emptyTask()); redraw(); } }, "Entfernen")),
+    label("Aufgabenstellung"), q, label("Antworttyp"), typeSel, body);
+}
+
+function validateDraft(draft) {
+  const errors = [], tasks = [];
+  if (!draft.title.trim()) errors.push("Bitte einen Titel eingeben.");
+  draft.tasks.forEach((t, i) => {
+    const n = i + 1, q = t.q.trim();
+    const blank = !q && (t.type === "num" ? !t.a.trim() : t.opts.every(o => !o.trim()));
+    if (blank) return;   // ganz leere Aufgaben werden ignoriert
+    if (!q) return errors.push(`Aufgabe ${n}: Die Aufgabenstellung fehlt.`);
+    if (t.type === "num") {
+      const alts = t.a.split(";").map(s => s.trim()).filter(Boolean);
+      if (!alts.length || alts.some(x => !Number.isFinite(parseNum(x)))) return errors.push(`Aufgabe ${n}: Die Lösung muss eine Zahl sein.`);
+      tasks.push({ type: "num", q, a: alts.join("; ") });
+    } else {
+      const filled = t.opts.map((o, j) => ({ o: o.trim(), j })).filter(x => x.o);
+      if (filled.length < 2) return errors.push(`Aufgabe ${n}: Mindestens zwei Antworten nötig.`);
+      const ci = filled.findIndex(x => x.j === t.correct);
+      if (ci < 0) return errors.push(`Aufgabe ${n}: Bitte die richtige Antwort markieren.`);
+      tasks.push({ type: "mc", q, opts: filled.map(x => x.o), correct: ci });
+    }
+  });
+  if (!errors.length && !tasks.length) errors.push("Bitte mindestens eine Aufgabe eingeben.");
+  return { errors, tasks };
+}
+
+async function deletePackage(id) {
+  const title = T.custom[id]?.title || "Ohne Titel";
+  if (!confirm(`Paket „${title}“ löschen? Es verschwindet auch aus allen Klassen, die Punkte darin werden gelöscht.`)) return;
+  const upd = { [`customPackages/${id}`]: null };
+  Object.keys(T.classes).forEach(c => { upd[`classes/${c}/packages/${id}`] = null; upd[`scores/${c}/${id}`] = null; });
+  try { await fb.update(R(), upd); teacherDash(); }
+  catch (e) { alert("Fehlgeschlagen: " + (e.code || e.message)); }
+}
+
+main();
+</script>
+</body>
+</html>
