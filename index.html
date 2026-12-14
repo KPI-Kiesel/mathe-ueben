@@ -87,6 +87,17 @@
   .task-head { display: flex; justify-content: space-between; align-items: center; }
   .opt-row { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
   .opt-row input[type=radio] { width: 22px; height: 22px; flex: none; }
+  .duel-row { padding: 8px 6px; border-radius: 8px; }
+  .duel-row.me { background: #eef4ff; }
+  .duel-head { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; }
+  .bar { height: 12px; background: var(--soft); border-radius: 999px; overflow: hidden; margin: 6px 0 4px; }
+  .bar .fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width .6s ease; }
+  .check-list { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+  .check-list label { margin: 0; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .check-list input { width: 20px; height: 20px; }
+  body.beamer .duel-head { font-size: 1.7rem; }
+  body.beamer .bar { height: 26px; }
+  body.beamer .duel-row .hint { font-size: 1.1rem; }
 </style>
 <!-- Firebase-Zugangsdaten stehen in einer eigenen Datei, damit index.html später einfach ersetzt werden kann -->
 <script src="config.js"></script>
@@ -252,6 +263,8 @@ async function main() {
 function route() {
   document.body.classList.remove("beamer");
   if (location.hash === "#lehrer") return teacherStart();
+  const duel = cleanPkg(params.get("duell"));
+  if (duel) return duelView(duel);
   const k = cleanId(params.get("klasse")), p = cleanPkg(params.get("paket"));
   if (params.get("beamer") === "1" && k && p) return beamerView(k, p);
   return studentStart();
@@ -487,6 +500,10 @@ async function play(pkgId) {
     }
   }
 
+  // Klassenduell nur anzeigen, wenn die Lehrkraft es für Schüler*innen sichtbar geschaltet hat
+  const [duels, classNames] = await Promise.all([val("duels").catch(() => null), val("classes").catch(() => null)]);
+  const myDuels = Object.values(duels || {}).filter(d => d.pkg === pkgId && d.classes?.[c] && (d.accepted ? d.accepted[c] === true : true) && d.showStudents);
+
   render(h("div", { class: "grid" },
     h("section", { class: "card" },
       h("div", { class: "topbar" }, h("h2", {}, pkg.title), back()),
@@ -495,7 +512,9 @@ async function play(pkgId) {
         h("div", {}, sScore, h("span", {}, "Punkte")),
         h("div", {}, sStreak, h("span", {}, "Serie")),
         h("div", {}, sSolved, h("span", {}, "richtig")))),
-    boardCard(c, pkgId, pid)));
+    h("div", { class: "btn-list" },
+      myDuels.map(d => card(`${d.title} · Ø Punkte`, duelBox(d, classNames || {}, { me: c }))),
+      boardCard(c, pkgId, pid))));
   upd(); next();
 }
 
@@ -520,6 +539,62 @@ function boardCard(c, pkgId, me) {
   return h("aside", { class: "card" }, h("h2", {}, "Live-Rangliste"), list, empty);
 }
 
+/* ---------- Klassenduell: Wertung nach Ø Punkten pro teilnehmender Schüler*in ---------- */
+const fmt1 = x => x.toFixed(1).replace(".", ",");
+function duelBox(d, names, opts = {}) {
+  const box = h("div", {});
+  const topBox = h("div", {});
+  // nur Klassen, die noch existieren und teilnehmen (eigene Klassen automatisch, fremde nach Annahme der Einladung)
+  const classIds = Object.keys(d.classes || {}).filter(c => names[c] && (d.accepted ? d.accepted[c] === true : true));
+  const data = {};
+  function draw() {
+    const rows = classIds.map(c => {
+      const pts = Object.values(data[c] || {}).map(r => Number(r.score) || 0).filter(x => x > 0);
+      const sum = pts.reduce((a, b) => a + b, 0);
+      return { c, name: String(names[c]?.name || c), n: pts.length, avg: pts.length ? sum / pts.length : 0 };
+    }).sort((a, b) => b.avg - a.avg);
+    const max = Math.max(1, ...rows.map(r => r.avg));
+    box.replaceChildren(...rows.map(r => {
+      const rank = 1 + rows.filter(x => x.avg > r.avg).length;
+      return h("div", { class: "duel-row" + (r.c === opts.me ? " me" : "") },
+        h("div", { class: "duel-head" }, h("span", {}, `${rank}. ${r.name}`), h("span", {}, `Ø ${fmt1(r.avg)} Punkte`)),
+        h("div", { class: "bar" }, h("div", { class: "fill", style: `width:${(r.avg / max * 100).toFixed(1)}%` })),
+        h("div", { class: "hint" }, `${r.n} ${r.n === 1 ? "Schüler*in" : "Schüler*innen"} mit Punkten`));
+    }));
+    if (opts.top) {
+      const all = [];
+      classIds.forEach(c => Object.values(data[c] || {}).forEach(r => {
+        const s = Number(r.score) || 0;
+        if (s > 0) all.push({ name: String(r.name ?? "?"), cls: String(names[c]?.name || c), s });
+      }));
+      all.sort((a, b) => b.s - a.s);
+      const top = all.slice(0, 10);
+      topBox.replaceChildren(h("h3", {}, "Beste Einzelwertungen"),
+        top.length ? h("ol", { class: "board" }, top.map(r => h("li", {},
+          h("span", { class: "rank" }, (1 + all.filter(x => x.s > r.s).length) + "."),
+          h("span", { class: "name" }, r.name, " ", h("span", { class: "tag" }, r.cls)),
+          h("span", { class: "pts" }, String(r.s))))) : h("p", { class: "hint" }, "Noch keine Punkte."));
+    }
+  }
+  onMount(() => {
+    const uns = classIds.map(c => fb.onValue(R(`scores/${c}/${d.pkg}`),
+      s => { data[c] = s.val() || {}; draw(); },
+      () => { data[c] = {}; draw(); }));
+    return () => uns.forEach(u => u());
+  });
+  draw();
+  return h("div", {}, box, topBox);
+}
+
+async function duelView(id) {
+  document.body.classList.add("beamer");
+  const [d, names] = await Promise.all([val(`duels/${id}`).catch(() => null), val("classes").catch(() => null)]);
+  if (!d) return render(card("Klassenduell", msg("Dieses Klassenduell gibt es nicht (mehr).", "err")));
+  const pkg = await loadPackage(d.pkg);
+  setTitle(`${d.title} · ${pkg?.title || ""}`);
+  render(card("Klassenwertung – Ø Punkte pro Schüler*in", duelBox(d, names || {}, { top: true })));
+}
+
 async function beamerView(c, pkgId) {
   document.body.classList.add("beamer");
   const [cls, pkg] = await Promise.all([val(`classes/${c}`).catch(() => null), loadPackage(pkgId)]);
@@ -530,7 +605,9 @@ async function beamerView(c, pkgId) {
 /* ======================================================================
    LEHRERBEREICH  (Adresse: …/index.html#lehrer)
    ====================================================================== */
-const T = { tab: "klassen", open: {}, classes: {}, custom: {} };
+const T = { tab: "klassen", open: {}, classes: {}, custom: {}, duels: {}, teachers: {}, uid: null, isAdmin: false, showAll: false };
+const mine = obj => !!obj && (T.isAdmin || obj.owner === T.uid);       // darf ich das verwalten?
+const myEmail = () => auth.currentUser?.email || "";
 
 function authError(e) {
   const m = {
@@ -546,6 +623,8 @@ function authError(e) {
   return m[e.code] || ("Fehler: " + (e.code || e.message));
 }
 
+const logoutButton = () => h("button", { class: "secondary", onclick: async () => { await fb.signOut(auth); teacherStart(); } }, "Abmelden");
+
 async function teacherStart() {
   setTitle("Mathe-Training · Lehrerbereich");
   const u = auth.currentUser;
@@ -555,10 +634,26 @@ async function teacherStart() {
   try { adminUid = await val("config/adminUid"); }
   catch (e) { return render(card("Fehler", msg("Zugriff verweigert – sind die neuen Datenbank-Regeln veröffentlicht? (" + (e.code || e.message) + ")", "err"))); }
   if (!adminUid) return teacherClaim();
-  if (adminUid !== u.uid) return render(card("Lehrerbereich",
-    msg(`Das Konto ${u.email} ist nicht als Lehrkraft eingetragen.`, "err"),
-    h("div", { class: "row" }, h("button", { class: "secondary", onclick: async () => { await fb.signOut(auth); teacherStart(); } }, "Abmelden"))));
-  return teacherDash();
+  T.uid = u.uid; T.isAdmin = adminUid === u.uid;
+  if (T.isAdmin) return teacherDash();
+
+  let rec;
+  try { rec = await val(`teachers/${u.uid}`); }
+  catch (e) { return render(card("Fehler", msg("Zugriff verweigert (" + (e.code || e.message) + ")", "err"), h("div", { class: "row" }, logoutButton()))); }
+  if (!rec) {
+    try {
+      await fb.set(R(`teachers/${u.uid}`), { email: u.email || "", status: "pending", requested: fb.serverTimestamp() });
+      rec = { status: "pending" };
+    } catch (e) { return render(card("Fehler", msg("Die Anfrage konnte nicht gesendet werden (" + (e.code || e.message) + ").", "err"), h("div", { class: "row" }, logoutButton()))); }
+  }
+  if (rec.status === "approved") return teacherDash();
+  if (rec.status === "rejected") return render(card("Lehrerbereich",
+    msg(`Für das Konto ${u.email} ist der Zugang nicht freigegeben. Bitte wenden Sie sich an die Hauptlehrkraft.`, "err"),
+    h("div", { class: "row" }, logoutButton())));
+  render(card("Anfrage gesendet",
+    h("p", {}, `Ihr Konto ${u.email} wartet auf die Freischaltung durch die Hauptlehrkraft.`),
+    msg("Sobald Sie freigeschaltet sind, können Sie hier eigene Klassen anlegen."),
+    h("div", { class: "row" }, h("button", { onclick: teacherStart }, "Erneut prüfen"), logoutButton())));
 }
 
 function teacherLogin() {
@@ -579,34 +674,205 @@ function teacherLogin() {
     h("div", { class: "row" },
       h("button", { onclick: () => doIt(false) }, "Anmelden"),
       h("button", { class: "secondary", onclick: () => doIt(true) }, "Neues Lehrerkonto anlegen")),
-    h("p", { class: "hint" }, "Das Lehrerkonto legen Sie nur einmal an. Danach melden Sie sich hier mit E-Mail und Passwort an.")));
+    h("p", { class: "hint" }, "Neue Lehrkräfte legen hier einmalig ein Konto an. Danach muss die Hauptlehrkraft das Konto freischalten.")));
 }
 
 function teacherClaim() {
   const u = auth.currentUser;
   const btn = h("button", { onclick: async () => {
     btn.disabled = true;
-    try { await fb.set(R("config/adminUid"), u.uid); teacherDash(); }
+    try { await fb.set(R("config/adminUid"), u.uid); teacherStart(); }
     catch (e) { btn.disabled = false; alert("Einrichten fehlgeschlagen: " + (e.code || e.message)); }
   } }, "Lehrerbereich einrichten");
   render(card("Lehrerbereich einrichten",
-    h("p", {}, `Es ist noch keine Lehrkraft eingetragen. Soll das Konto ${u.email} die Lehrkraft werden?`),
-    msg("Danach kann nur dieses Konto Klassen und Pakete verwalten."),
+    h("p", {}, `Es ist noch keine Lehrkraft eingetragen. Soll das Konto ${u.email} die Hauptlehrkraft werden?`),
+    msg("Die Hauptlehrkraft schaltet weitere Lehrkräfte frei und kann bei Bedarf alle Klassen verwalten."),
     h("div", { class: "row" }, btn)));
+}
+
+/* Daten aus Version ohne Lehrkräfte-Verwaltung der Hauptlehrkraft zuordnen */
+async function migrate() {
+  const upd = {}, em = myEmail();
+  for (const [id, c] of Object.entries(T.classes)) if (!c.owner) {
+    upd[`classes/${id}/owner`] = T.uid; upd[`classes/${id}/ownerEmail`] = em; c.owner = T.uid; c.ownerEmail = em;
+  }
+  for (const [id, p] of Object.entries(T.custom)) if (!p.owner) {
+    upd[`customPackages/${id}/owner`] = T.uid; upd[`customPackages/${id}/ownerEmail`] = em; p.owner = T.uid; p.ownerEmail = em;
+  }
+  for (const [id, d] of Object.entries(T.duels)) {
+    if (!d.owner) { upd[`duels/${id}/owner`] = T.uid; upd[`duels/${id}/ownerEmail`] = em; d.owner = T.uid; d.ownerEmail = em; }
+    if (!d.accepted) { Object.keys(d.classes || {}).forEach(c => { upd[`duels/${id}/accepted/${c}`] = true; }); d.accepted = { ...d.classes }; }
+  }
+  if (Object.keys(upd).length) await fb.update(R(), upd);
+}
+
+function myInvites() {
+  const list = [];
+  for (const [id, d] of Object.entries(T.duels))
+    for (const c of Object.keys(d.classes || {}))
+      if (T.classes[c]?.owner === T.uid && d.owner !== T.uid && d.accepted?.[c] === undefined) list.push({ id, d, c });
+  return list;
 }
 
 async function teacherDash() {
   render(card(null, msg("Lade …")));
   try {
-    const [classes, custom] = await Promise.all([val("classes"), val("customPackages")]);
-    T.classes = classes || {}; T.custom = custom || {};
-  } catch (e) { return render(card("Fehler", msg("Laden fehlgeschlagen: " + (e.code || e.message), "err"))); }
+    const [classes, custom, duels, teachers] = await Promise.all([
+      val("classes"), val("customPackages"), val("duels").catch(() => null),
+      T.isAdmin ? val("teachers").catch(() => null) : Promise.resolve(null)]);
+    T.classes = classes || {}; T.custom = custom || {}; T.duels = duels || {}; T.teachers = teachers || {};
+    if (T.isAdmin) await migrate();
+  } catch (e) { return render(card("Fehler", msg("Laden fehlgeschlagen: " + (e.code || e.message) + " – sind die neuen Regeln veröffentlicht?", "err"))); }
+  const nInv = myInvites().length;
+  const nReq = Object.values(T.teachers).filter(t => t.status === "pending").length;
   const tabBtn = (id, text) => h("button", { class: "secondary " + (T.tab === id ? "active" : ""), onclick: () => { T.tab = id; teacherDash(); } }, text);
+  if (T.tab === "lehrer" && !T.isAdmin) T.tab = "klassen";
+  const content = T.tab === "pakete" ? packagesTab() : T.tab === "duell" ? duelsTab() : T.tab === "lehrer" ? teachersTab() : classesTab();
   render(
-    h("div", { class: "tabs" }, tabBtn("klassen", "Klassen"), tabBtn("pakete", "Übungspakete"),
-      h("span", { class: "spacer" }), h("span", { class: "hint" }, auth.currentUser.email || ""),
+    h("div", { class: "tabs" },
+      tabBtn("klassen", "Klassen"), tabBtn("pakete", "Übungspakete"),
+      tabBtn("duell", "Klassenduell" + (nInv ? ` (${nInv} neu)` : "")),
+      T.isAdmin ? tabBtn("lehrer", "Lehrkräfte" + (nReq ? ` (${nReq} neu)` : "")) : null,
+      h("span", { class: "spacer" }), h("span", { class: "hint" }, myEmail() + (T.isAdmin ? " · Hauptlehrkraft" : "")),
       h("button", { class: "secondary small", onclick: async () => { await fb.signOut(auth); teacherStart(); } }, "Abmelden")),
-    ...(T.tab === "klassen" ? classesTab() : packagesTab()));
+    ...content);
+}
+
+/* ---------- Reiter „Lehrkräfte“ (nur Hauptlehrkraft) ---------- */
+function teachersTab() {
+  const setStatus = async (uid, status) => {
+    try { await fb.set(R(`teachers/${uid}/status`), status); teacherDash(); }
+    catch (e) { alert("Fehlgeschlagen: " + (e.code || e.message)); }
+  };
+  const nClasses = uid => Object.values(T.classes).filter(c => c.owner === uid).length;
+  const row = (uid, t, buttons) => h("div", { class: "pkg-row" },
+    h("div", {}, h("b", {}, String(t.email || uid)), h("div", { class: "hint" }, `${nClasses(uid)} Klasse(n)`)),
+    h("span", { class: "actions" }, buttons));
+  const all = Object.entries(T.teachers).sort((a, b) => String(a[1].email).localeCompare(String(b[1].email), "de"));
+  const pending = all.filter(([, t]) => t.status === "pending").map(([uid, t]) => row(uid, t, [
+    h("button", { class: "small", onclick: () => setStatus(uid, "approved") }, "Freischalten"),
+    h("button", { class: "danger small", onclick: () => setStatus(uid, "rejected") }, "Ablehnen")]));
+  const approved = all.filter(([, t]) => t.status === "approved").map(([uid, t]) => row(uid, t, [
+    h("button", { class: "danger small", onclick: () => { if (confirm(`${t.email} den Zugang entziehen? Die Klassen bleiben erhalten; Sie können sie weiter verwalten.`)) setStatus(uid, "rejected"); } }, "Zugang entziehen")]));
+  const rejected = all.filter(([, t]) => t.status === "rejected").map(([uid, t]) => row(uid, t, [
+    h("button", { class: "secondary small", onclick: () => setStatus(uid, "approved") }, "Freischalten"),
+    h("button", { class: "danger small", onclick: async () => {
+      if (!confirm(`Eintrag von ${t.email} löschen? Das Konto kann danach erneut eine Anfrage stellen.`)) return;
+      try { await fb.remove(R(`teachers/${uid}`)); teacherDash(); } catch (e) { alert("Fehlgeschlagen: " + (e.code || e.message)); }
+    } }, "Eintrag löschen")]));
+  const link = `${baseUrl()}#lehrer`;
+  return [
+    card("Neue Lehrkräfte einladen",
+      h("p", {}, "Geben Sie Kolleg*innen diesen Link. Dort legen sie mit „Neues Lehrerkonto anlegen“ ein Konto an; die Anfrage erscheint dann hier."),
+      h("div", { class: "row" }, h("input", { type: "text", readonly: true, value: link, onclick: e => e.target.select() }),
+        h("button", { class: "secondary small", onclick: async e => { try { await navigator.clipboard.writeText(link); e.target.textContent = "Kopiert ✓"; } catch {} } }, "Kopieren"))),
+    card("Offene Anfragen", pending.length ? pending : msg("Keine offenen Anfragen.")),
+    card("Freigeschaltete Lehrkräfte", approved.length ? approved : msg("Noch keine weiteren Lehrkräfte freigeschaltet.")),
+    rejected.length ? card("Abgelehnt / Zugang entzogen", rejected) : null
+  ].filter(Boolean);
+}
+
+/* ---------- Reiter „Klassenduell“ ---------- */
+function duelsTab() {
+  const pkgs = allPackages();
+  const pkgTitle = id => pkgs.find(p => p.id === id)?.title || "(Paket gelöscht)";
+  const cName = c => String(T.classes[c]?.name || c);
+  const myIds = Object.keys(T.classes).filter(c => T.classes[c].owner === T.uid).sort(byName(T.classes));
+  const otherIds = Object.keys(T.classes).filter(c => T.classes[c].owner !== T.uid).sort(byName(T.classes));
+  const intro = h("p", { class: "hint" },
+    "Ein Klassenduell vergleicht mehrere Klassen im selben Übungspaket. Gewertet wird der Durchschnitt der Punkte pro Schüler*in mit mindestens einem Punkt. " +
+    "Klassen anderer Lehrkräfte werden eingeladen und zählen erst, wenn deren Lehrkraft die Einladung annimmt. Ohne Duell bekommen die Schüler*innen davon nichts mit.");
+
+  // Einladungen an meine Klassen
+  const inv = myInvites().map(({ id, d, c }) => h("div", { class: "pkg-row" },
+    h("div", {}, h("b", {}, String(d.title)),
+      h("div", { class: "hint" }, `${pkgTitle(d.pkg)} – Einladung für Ihre Klasse ${cName(c)} (von ${d.ownerEmail || "einer Lehrkraft"})`)),
+    h("span", { class: "actions" },
+      h("button", { class: "small", onclick: async () => {
+        try { await fb.update(R(), { [`duels/${id}/accepted/${c}`]: true, [`classes/${c}/packages/${d.pkg}`]: true }); teacherDash(); }
+        catch (e) { alert("Fehlgeschlagen: " + (e.code || e.message)); }
+      } }, "Annehmen"),
+      h("button", { class: "danger small", onclick: async () => {
+        try { await fb.set(R(`duels/${id}/accepted/${c}`), false); teacherDash(); }
+        catch (e) { alert("Fehlgeschlagen: " + (e.code || e.message)); }
+      } }, "Ablehnen"))));
+
+  // Neues Duell
+  let createCard;
+  if (myIds.length + otherIds.length < 2) createCard = card("Neues Klassenduell", intro, msg("Es gibt noch nicht genug Klassen für ein Duell."));
+  else {
+    const titleIn = h("input", { type: "text", maxlength: "50", placeholder: "z. B. 10a gegen 10b" });
+    const pkgSel = h("select", {}, pkgs.map(p => h("option", { value: p.id }, p.title)));
+    const cbs = [...myIds, ...otherIds].map(c => ({ c, el: h("input", { type: "checkbox" }) }));
+    const box = ids => h("div", { class: "check-list" }, cbs.filter(x => ids.includes(x.c)).map(x => h("label", {}, x.el,
+      T.classes[x.c].owner === T.uid ? cName(x.c) : `${cName(x.c)} (${T.classes[x.c].ownerEmail || "andere Lehrkraft"})`)));
+    const showCb = h("input", { type: "checkbox", checked: true });
+    const errBox = h("div", {});
+    const createBtn = h("button", { onclick: async () => {
+      const sel = cbs.filter(x => x.el.checked).map(x => x.c);
+      if (sel.length < 2) return errBox.replaceChildren(msg("Bitte mindestens zwei Klassen auswählen.", "err"));
+      const pkg = pkgSel.value, title = titleIn.value.trim() || "Klassenduell";
+      const own = sel.filter(c => T.classes[c].owner === T.uid);
+      const id = fb.push(R("duels")).key;
+      const upd = { [`duels/${id}`]: {
+        title, pkg, owner: T.uid, ownerEmail: myEmail(), showStudents: showCb.checked, created: fb.serverTimestamp(),
+        classes: Object.fromEntries(sel.map(c => [c, true])),
+        accepted: Object.fromEntries(own.map(c => [c, true])) } };
+      own.forEach(c => { upd[`classes/${c}/packages/${pkg}`] = true; });   // Paket in den eigenen Klassen freischalten
+      createBtn.disabled = true;
+      try { await fb.update(R(), upd); teacherDash(); }
+      catch (e) { createBtn.disabled = false; errBox.replaceChildren(msg("Anlegen fehlgeschlagen: " + (e.code || e.message) + " – sind die neuen Regeln veröffentlicht?", "err")); }
+    } }, "Klassenduell anlegen");
+    createCard = card("Neues Klassenduell", intro,
+      label("Name (optional)"), titleIn,
+      label("Übungspaket"), pkgSel,
+      myIds.length ? [label("Ihre Klassen"), box(myIds)] : null,
+      otherIds.length ? [label("Klassen anderer Lehrkräfte (werden eingeladen)"), box(otherIds)] : null,
+      h("div", { class: "check-list", style: "margin-top:14px" }, h("label", {}, showCb, "Zwischenstand auch den Schüler*innen im Spiel anzeigen")),
+      errBox, h("div", { class: "row" }, createBtn));
+  }
+
+  // Duelle, die ich verwalte oder an denen meine Klassen teilnehmen
+  const status = (d, c) => d.accepted?.[c] === true ? "✓" : d.accepted?.[c] === false ? "(abgelehnt)" : "(Einladung offen)";
+  const relevant = Object.keys(T.duels).filter(id => {
+    const d = T.duels[id];
+    return mine(d) || Object.keys(d.classes || {}).some(c => T.classes[c]?.owner === T.uid && d.accepted?.[c] === true);
+  }).sort((a, b) => (T.duels[b].created || 0) - (T.duels[a].created || 0));
+  const list = relevant.map(id => {
+    const d = T.duels[id];
+    const names = Object.keys(d.classes || {}).filter(c => T.classes[c]).map(c => `${cName(c)} ${status(d, c)}`).join(" · ");
+    const beamer = h("a", { class: "btn-link secondary small", target: "_blank", href: `${baseUrl()}?duell=${encodeURIComponent(id)}` }, "Beamer-Ansicht");
+    const actions = mine(d) ? [
+      h("label", { class: "hint", style: "display:flex;gap:6px;align-items:center;margin:0" },
+        h("input", { type: "checkbox", checked: !!d.showStudents, onchange: async e => {
+          try { await fb.set(R(`duels/${id}/showStudents`), e.target.checked); } catch (err) { alert("Fehlgeschlagen: " + (err.code || err.message)); }
+          teacherDash();
+        } }), "für Schüler*innen sichtbar"),
+      beamer,
+      h("button", { class: "danger small", onclick: async () => {
+        if (!confirm(`Klassenduell „${d.title}“ löschen? Die Punkte der Schüler*innen bleiben erhalten.`)) return;
+        try { await fb.remove(R(`duels/${id}`)); teacherDash(); } catch (err) { alert("Fehlgeschlagen: " + (err.code || err.message)); }
+      } }, "Löschen")
+    ] : [
+      beamer,
+      h("button", { class: "danger small", onclick: async () => {
+        if (!confirm(`Mit Ihren Klassen aus „${d.title}“ aussteigen?`)) return;
+        const upd = {};
+        Object.keys(d.classes || {}).filter(c => T.classes[c]?.owner === T.uid).forEach(c => { upd[`duels/${id}/accepted/${c}`] = false; });
+        try { await fb.update(R(), upd); teacherDash(); } catch (err) { alert("Fehlgeschlagen: " + (err.code || err.message)); }
+      } }, "Teilnahme beenden")
+    ];
+    return h("div", { class: "pkg-row" },
+      h("div", {}, h("b", {}, String(d.title)),
+        h("div", { class: "hint" }, `${pkgTitle(d.pkg)} – ${names}` + (d.owner !== T.uid ? ` · angelegt von ${d.ownerEmail || "anderer Lehrkraft"}` : ""))),
+      h("span", { class: "actions" }, actions));
+  });
+
+  return [
+    inv.length ? card("Einladungen für Ihre Klassen", inv) : null,
+    createCard,
+    card("Klassenduelle", list.length ? list : msg("Noch kein Klassenduell."))
+  ].filter(Boolean);
 }
 
 function allPackages() {
@@ -622,14 +888,18 @@ function classesTab() {
     if (!name) return nameIn.focus();
     const base = slug(name); let id = base, n = 2;
     while (T.classes[id]) id = `${base}-${n++}`;
-    try { await fb.set(R(`classes/${id}`), { name, created: fb.serverTimestamp() }); teacherDash(); }
+    try { await fb.set(R(`classes/${id}`), { name, owner: T.uid, ownerEmail: myEmail(), created: fb.serverTimestamp() }); teacherDash(); }
     catch (e) { alert("Anlegen fehlgeschlagen: " + (e.code || e.message)); }
   };
   nameIn.addEventListener("keydown", e => { if (e.key === "Enter") add(); });
-  const ids = Object.keys(T.classes).sort(byName(T.classes));
+  const ids = Object.keys(T.classes).filter(id => T.classes[id].owner === T.uid || (T.isAdmin && T.showAll)).sort(byName(T.classes));
+  const nOthers = Object.values(T.classes).filter(c => c.owner !== T.uid).length;
   return [
-    card("Neue Klasse anlegen", h("div", { class: "row" }, nameIn, h("button", { onclick: add }, "Anlegen"))),
-    ...(ids.length ? ids.map(classCard) : [card(null, msg("Noch keine Klassen angelegt."))])
+    card("Neue Klasse anlegen", h("div", { class: "row" }, nameIn, h("button", { onclick: add }, "Anlegen")),
+      T.isAdmin && nOthers ? h("div", { class: "check-list", style: "margin-top:14px" }, h("label", {},
+        h("input", { type: "checkbox", checked: T.showAll, onchange: e => { T.showAll = e.target.checked; teacherDash(); } }),
+        `Auch die ${nOthers} Klasse(n) anderer Lehrkräfte anzeigen`)) : null),
+    ...(ids.length ? ids.map(classCard) : [card(null, msg("Sie haben noch keine Klassen angelegt."))])
   ];
 }
 
@@ -665,6 +935,7 @@ function classCard(id) {
   if (T.open[id]) onMount(() => { loadStudents(id, studentsBox); });
 
   return card(String(c.name || id),
+    c.owner !== T.uid ? msg(`Klasse von ${c.ownerEmail || "einer anderen Lehrkraft"}`) : null,
     label("Link für die Schüler"),
     h("div", { class: "row" }, linkIn, copyBtn, h("a", { class: "btn-link secondary small", href: link, target: "_blank" }, "Öffnen")),
     h("h3", {}, "Übungspakete freischalten"),
@@ -719,7 +990,11 @@ async function deleteClass(c) {
   const name = T.classes[c]?.name || c;
   if (!confirm(`Klasse „${name}“ mit allen Schülern und Ranglisten endgültig löschen?`)) return;
   try {
-    await fb.update(R(), { [`classes/${c}`]: null, [`players/${c}`]: null, [`secrets/${c}`]: null, [`devices/${c}`]: null, [`scores/${c}`]: null });
+    const upd = { [`classes/${c}`]: null, [`players/${c}`]: null, [`secrets/${c}`]: null, [`devices/${c}`]: null, [`scores/${c}`]: null };
+    Object.entries(T.duels || {}).forEach(([id, d]) => {
+      if (d.classes?.[c] && mine(d)) { upd[`duels/${id}/classes/${c}`] = null; upd[`duels/${id}/accepted/${c}`] = null; }
+    });
+    await fb.update(R(), upd);
     teacherDash();
   } catch (e) { alert("Fehlgeschlagen: " + (e.code || e.message)); }
 }
@@ -729,15 +1004,17 @@ function packagesTab() {
   const custom = ids.map(id => {
     const p = T.custom[id];
     return h("div", { class: "pkg-row" },
-      h("span", {}, String(p.title || "Ohne Titel"), " ", h("span", { class: "hint" }, `· ${toArray(p.tasks).length} Aufgaben`)),
-      h("span", { class: "actions" },
+      h("span", {}, String(p.title || "Ohne Titel"), " ", h("span", { class: "hint" },
+        `· ${toArray(p.tasks).length} Aufgaben` + (p.owner !== T.uid ? ` · von ${p.ownerEmail || "anderer Lehrkraft"}` : ""))),
+      mine(p) ? h("span", { class: "actions" },
         h("button", { class: "secondary small", onclick: () => editPackage(id) }, "Bearbeiten"),
-        h("button", { class: "danger small", onclick: () => deletePackage(id) }, "Löschen")));
+        h("button", { class: "danger small", onclick: () => deletePackage(id) }, "Löschen")) : null);
   });
   const builtins = Object.values(GENERATORS).map(g => h("div", { class: "pkg-row" }, h("span", {}, g.title), h("span", { class: "hint" }, g.description || "")));
   return [
-    card("Eigene Übungspakete",
-      custom.length ? custom : msg("Noch keine eigenen Pakete."),
+    card("Selbst erstellte Übungspakete",
+      h("p", { class: "hint" }, "Gemeinsame Sammlung: Alle Lehrkräfte können diese Pakete in ihren Klassen nutzen. Bearbeiten und löschen kann nur, wer das Paket erstellt hat."),
+      custom.length ? custom : msg("Noch keine selbst erstellten Pakete."),
       h("div", { class: "row" }, h("button", { onclick: () => editPackage(null) }, "Neues Paket erstellen")),
       h("p", { class: "hint" }, "Freischalten für eine Klasse: im Reiter „Klassen“ das Häkchen beim Paket setzen.")),
     card("Eingebaute Zufalls-Pakete", builtins,
@@ -771,7 +1048,10 @@ function drawEditor(id, draft) {
     saveBtn.disabled = true;
     try {
       const pid = id || fb.push(R("customPackages")).key;
-      await fb.set(R(`customPackages/${pid}`), { title: draft.title.trim(), description: draft.description.trim(), tasks: res.tasks, updated: fb.serverTimestamp() });
+      const old = id ? T.custom[id] : null;
+      await fb.set(R(`customPackages/${pid}`), {
+        title: draft.title.trim(), description: draft.description.trim(), tasks: res.tasks, updated: fb.serverTimestamp(),
+        owner: old?.owner || T.uid, ownerEmail: old?.ownerEmail || myEmail() });
       T.tab = "pakete"; teacherDash();
     } catch (e) { saveBtn.disabled = false; errBox.replaceChildren(msg("Speichern fehlgeschlagen: " + (e.code || e.message), "err")); }
   } }, "Speichern");
@@ -831,7 +1111,8 @@ async function deletePackage(id) {
   const title = T.custom[id]?.title || "Ohne Titel";
   if (!confirm(`Paket „${title}“ löschen? Es verschwindet auch aus allen Klassen, die Punkte darin werden gelöscht.`)) return;
   const upd = { [`customPackages/${id}`]: null };
-  Object.keys(T.classes).forEach(c => { upd[`classes/${c}/packages/${id}`] = null; upd[`scores/${c}/${id}`] = null; });
+  Object.keys(T.classes).filter(c => mine(T.classes[c])).forEach(c => { upd[`classes/${c}/packages/${id}`] = null; upd[`scores/${c}/${id}`] = null; });
+  Object.entries(T.duels || {}).forEach(([did, d]) => { if (d.pkg === id && mine(d)) upd[`duels/${did}`] = null; });
   try { await fb.update(R(), upd); teacherDash(); }
   catch (e) { alert("Fehlgeschlagen: " + (e.code || e.message)); }
 }
