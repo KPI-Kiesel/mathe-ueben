@@ -728,17 +728,21 @@ const K0KA2 = (() => {
   const T1 = tag(regeln, "Ableitungsregeln"), T2 = tag(diffq, "Differenzenquotient & h-Methode"), T3 = tag(tangente, "Tangente & Normale"),
         T4 = tag(typisch, "Typische Aufgaben"), T5 = tag(graph, "Graph & Ableitungsgraph"), T6 = tag(sach, "Sachaufgaben"),
         T7 = tag(raum, "Punkte & Vektoren im Raum"), T8 = tag(ablesen, "Ablesen am Graphen");
-  const all = [T1, T2, T3, T4, T5, T6, T7, T8];
   return {
-    ka2k0_1: { title: "K0 · KA 2 · 1 Ableitungsregeln", description: "Ableitungsfunktion bestimmen, Ableitung an einer Stelle", make: T1 },
-    ka2k0_2: { title: "K0 · KA 2 · 2 Differenzenquotient & h-Methode", description: "mittlere Änderungsrate, Grenzwert des Differenzenquotienten, Begriffe", make: T2 },
-    ka2k0_3: { title: "K0 · KA 2 · 3 Tangente, Normale, Steigungswinkel", description: "Gleichungen aufstellen, Steigungswinkel berechnen", make: T3 },
-    ka2k0_4: { title: "K0 · KA 2 · 4 Typische Aufgaben zur Ableitung", description: "vorgegebene Steigung, waagerechte und parallele Tangente, Aufgaben richtig lesen", make: T4 },
-    ka2k0_5: { title: "K0 · KA 2 · 5 Graph und Ableitungsgraph", description: "Zusammenhang zwischen f und f', passenden Ableitungsgraphen finden", make: T5 },
-    ka2k0_6: { title: "K0 · KA 2 · 6 Sachaufgaben", description: "mittlere und momentane Änderungsrate im Sachzusammenhang", make: T6 },
-    ka2k0_7: { title: "K0 · KA 2 · 7 Punkte und Vektoren im Raum", description: "Mittelpunkt, Abstand, Vektoren, Betrag, Parallelität, Lage von Punkten", make: T7 },
-    ka2k0_8: { title: "K0 · KA 2 · 8 Am Graphen ablesen", description: "Tangentensteigung und Differenzenquotient zeichnerisch bestimmen (Screenshot)", make: T8 },
-    ka2k0_mix: { title: "K0 · KA 2 · Gesamttraining", description: "alle Themen der Klassenarbeit gemischt", make: () => pick(all)() }
+    ka2k0: {
+      title: "K0 · KA 2 Training",
+      description: "Vorbereitung auf die 2. Klassenarbeit – 8 Themen, eine gemeinsame Rangliste",
+      topics: [
+        { id: "t1", title: "Ableitungsregeln", description: "Ableitungsfunktion bestimmen, Ableitung an einer Stelle", make: T1 },
+        { id: "t2", title: "Differenzenquotient & h-Methode", description: "mittlere Änderungsrate, Grenzwert des Differenzenquotienten, Begriffe", make: T2 },
+        { id: "t3", title: "Tangente, Normale, Steigungswinkel", description: "Gleichungen aufstellen, Steigungswinkel berechnen", make: T3 },
+        { id: "t4", title: "Typische Aufgaben zur Ableitung", description: "vorgegebene Steigung, waagerechte und parallele Tangente, Aufgaben richtig lesen", make: T4 },
+        { id: "t5", title: "Graph und Ableitungsgraph", description: "Zusammenhang zwischen f und f', passenden Ableitungsgraphen finden", make: T5 },
+        { id: "t6", title: "Sachaufgaben", description: "mittlere und momentane Änderungsrate im Sachzusammenhang", make: T6 },
+        { id: "t7", title: "Punkte und Vektoren im Raum", description: "Mittelpunkt, Abstand, Vektoren, Betrag, Parallelität, Lage von Punkten", make: T7 },
+        { id: "t8", title: "Am Graphen ablesen", description: "Tangentensteigung und Differenzenquotient zeichnerisch bestimmen (Screenshot)", make: T8 }
+      ]
+    }
   };
 })();
 Object.assign(GENERATORS, K0KA2);
@@ -884,7 +888,7 @@ function route() {
 
 async function loadPackage(id) {
   const g = GENERATORS[id];
-  if (g) return { id, title: g.title, description: g.description || "", gen: g.make };
+  if (g) return { id, title: g.title, description: g.description || "", gen: g.make, topics: g.topics };
   const p = await val(`customPackages/${id}`).catch(() => null);
   if (!p) return null;
   return { id, title: p.title || "Ohne Titel", description: p.description || "", tasks: toArray(p.tasks) };
@@ -1015,7 +1019,7 @@ function summaryCard(sm) {
                  `+${sm.pts} Punkte in dieser Runde.`];
   if (tps.length >= 2 && strong) lines.push(`💪 Stärkstes Thema: ${strong[0]}.`);
   if (weak) lines.push(`📌 Hier lohnt sich weiteres Üben: ${weak[0]}.`);
-  else if (rate >= 80 && sm.n >= 8) lines.push("Sehr sicher! Probier doch auch ein anderes Paket.");
+  else if (rate >= 80 && sm.n >= 8) lines.push(sm.withTopics ? "Sehr sicher! Probier doch auch ein anderes Thema." : "Sehr sicher! Probier doch auch ein anderes Paket.");
   return card(`Deine Runde: ${sm.title}`, ...lines.map(l => h("p", { style: "margin:4px 0" }, l)));
 }
 
@@ -1102,19 +1106,52 @@ function graphSvg(g, small) {
   return svg;
 }
 
-async function play(pkgId) {
+/* Themenauswahl für Pakete mit Unterthemen (eine gemeinsame Rangliste) */
+async function topicPicker(pkg, carry) {
   render(card(null, msg("Lade …")));
-  const pkg = await loadPackage(pkgId);
+  const st = await val(`scores/${S.classId}/${pkg.id}/${S.pid}`).catch(() => null);
+  const tmap = st?.t || {};
+  render(...(carry?.n ? [summaryCard(carry)] : []), h("div", { class: "grid" },
+    h("section", { class: "card" },
+      h("div", { class: "topbar" }, h("h2", {}, pkg.title), h("button", { class: "secondary small", onclick: () => packageList() }, "← Pakete")),
+      h("p", { class: "hint" }, "Wähle ein Thema. Alle Punkte zählen für eine gemeinsame Rangliste, dein Spielstand wird automatisch gespeichert."),
+      h("div", { class: "btn-list" }, pkg.topics.map((t, i) => h("button", { class: "pkg", onclick: () => play(pkg.id, t.id, carry) },
+        h("span", { class: "pkg-title" }, `${i + 1}  ${t.title}`),
+        h("span", { class: "pkg-pts" }, `${Number(tmap[t.id]?.p) || 0} Punkte`),
+        t.description ? h("span", { class: "pkg-desc" }, t.description) : null))),
+      h("p", { class: "hint", style: "margin-top:14px" }, `Insgesamt: ${Number(st?.score) || 0} Punkte`)),
+    boardCard(S.classId, pkg.id, S.pid)));
+}
+
+async function play(pkgId, topicId, carry) {
+  render(card(null, msg("Lade …")));
+  let pkg = await loadPackage(pkgId);
   if (!pkg) return packageList();
+  let topic = null;
+  if (pkg.topics) {
+    topic = pkg.topics.find(t => t.id === topicId);
+    if (!topic) return topicPicker(pkg, carry);
+    pkg = { ...pkg, gen: topic.make };
+  }
   let session = null;
-  const back = () => h("button", { class: "secondary small", onclick: () => packageList(session) }, "← Pakete");
+  const back = () => topic
+    ? h("button", { class: "secondary small", onclick: () => play(pkgId, null, session) }, "← Themen")
+    : h("button", { class: "secondary small", onclick: () => packageList(session) }, "← Pakete");
   if (!pkg.gen && !pkg.tasks.length) return render(card(pkg.title, msg("Dieses Paket enthält noch keine Aufgaben."), back()));
 
   const c = S.classId, pid = S.pid;
   const base = `scores/${c}/${pkgId}/${pid}`;
   const st = await val(base).catch(() => null);
-  let score = Number(st?.score) || 0, solved = Number(st?.solved) || 0, streak = Number(st?.streak) || 0, easyPts = Number(st?.easy) || 0;
-  const save = () => fb.set(R(base), { name: S.pname, score, solved, streak, easy: easyPts, updated: fb.serverTimestamp() });
+  const tid = topic?.id;   // bei Themen-Paketen: Punkte und Limit für leichte Aufgaben pro Thema
+  let tmap = st?.t || {};
+  let score = Number(st?.score) || 0, solved = Number(st?.solved) || 0, streak = Number(st?.streak) || 0;
+  let easyPts = tid ? Number(tmap[tid]?.e) || 0 : Number(st?.easy) || 0;
+  let topicPts = tid ? Number(tmap[tid]?.p) || 0 : 0;
+  const save = () => {
+    const rec = { name: S.pname, score, solved, streak, updated: fb.serverTimestamp() };
+    if (tid) { tmap = { ...tmap, [tid]: { p: topicPts, e: easyPts } }; rec.t = tmap; } else rec.easy = easyPts;
+    return fb.set(R(base), rec);
+  };
   if (!st) {
     try { await save(); }
     catch (e) {
@@ -1130,7 +1167,10 @@ async function play(pkgId) {
       const reg = await fb.get(R(`devices/${c}/${pid}/${uid()}`)).catch(() => null);
       if (reg && !reg.exists()) return sessionLost();
       const s = await val(base).catch(() => null);   // mit dem Server abgleichen (z. B. nach Zurücksetzen der Rangliste)
-      score = Number(s?.score) || 0; solved = Number(s?.solved) || 0; streak = Number(s?.streak) || 0; easyPts = Number(s?.easy) || 0;
+      score = Number(s?.score) || 0; solved = Number(s?.solved) || 0; streak = Number(s?.streak) || 0;
+      tmap = s?.t || {};
+      easyPts = tid ? Number(tmap[tid]?.e) || 0 : Number(s?.easy) || 0;
+      topicPts = tid ? Number(tmap[tid]?.p) || 0 : 0;
       upd();
     });
   }
@@ -1147,7 +1187,7 @@ async function play(pkgId) {
   let queue = [], cur = null, meta = null, wrong = false, tipsUsed = 0;
 
   // ----- Sitzungsdaten für Feedback, Zusammenfassung und Empfehlungen -----
-  session = { title: pkg.title, n: 0, first: 0, pts: 0, topics: {} };
+  session = carry && carry.pkgId === pkgId ? carry : { pkgId, title: pkg.title, n: 0, first: 0, pts: 0, topics: {}, withTopics: !!topic };
   const recent = [];                 // die letzten 10 Aufgaben: true = auf Anhieb und ohne Tipp richtig
   const shaky = new Set();           // Aufgabentypen, die in dieser Sitzung schiefgingen
   let suggestedAt = -99, wasCapped = easyPts >= EASY_CAP, lastRank = null, lastGapShown = null;
@@ -1158,7 +1198,7 @@ async function play(pkgId) {
   const rankEl = h("div", { class: "praise rank" });
   const suggestEl = h("div", {});
   const pickOne = a => a[Math.floor(Math.random() * a.length)];
-  const topicOf = t => t.topic || pkg.title;
+  const topicOf = t => topic?.title || t.topic || pkg.title;
   const kindOf = t => topicOf(t) + "|" + (t.kind || String(t.q).split("\n")[0].replace(/\{\{[^}]*\}\}/g, "v").replace(/[−+-]?\d+([.,]\d+)?/g, "#").slice(0, 60));
   const say = (...lines) => praiseEl.replaceChildren(...lines.filter(Boolean).map(l => h("div", {}, l)));
   const PRAISE = ["Sauber gelöst.", "Genau so.", "Ohne Hilfe gelöst.", "Sicher gelöst.", "Treffer.", "Stimmt genau."];
@@ -1174,6 +1214,16 @@ async function play(pkgId) {
     if (reason !== "cap" && !(recent.length >= 10 && okCount >= 9 && session.n - suggestedAt >= 12)) return;
     suggestedAt = session.n;
     let others = [];
+    if (pkg.topics) {   // Themen-Paket: andere Themen mit den wenigsten eigenen Punkten vorschlagen
+      others = pkg.topics.filter(t => t.id !== tid).map(t => ({ t, s: Number(tmap[t.id]?.p) || 0 })).sort((a, b) => a.s - b.s).slice(0, 2);
+      const text = reason === "cap"
+        ? `Du hast in diesem Thema die ${EASY_CAP} Punkte für leichte Aufgaben voll – ab jetzt zählen nur noch die schwereren. Oder du wechselst das Thema:`
+        : `Du bist in diesem Thema schon sehr sicher (${okCount} von 10 auf Anhieb richtig). Zeit für ein anderes Thema?`;
+      suggestEl.replaceChildren(h("div", { class: "msg ok suggest" }, h("div", {}, text),
+        h("div", { class: "row" }, others.map(o => h("button", { class: "small", onclick: () => play(pkgId, o.t.id, session) }, `${o.t.title} (${o.s} Punkte)`))),
+        h("div", { class: "row" }, h("button", { class: "secondary small", onclick: () => suggestEl.replaceChildren() }, "Hier weiterüben"))));
+      return;
+    }
     try {
       const cls = await val(`classes/${c}`);
       const list = (await Promise.all(Object.keys(cls?.packages || {}).filter(id => id !== pkgId && id !== "gen_test").map(loadPackage))).filter(Boolean);
@@ -1263,7 +1313,7 @@ async function play(pkgId) {
       const base = worth(), noHelp = tipsUsed === 0;
       streak = noHelp ? streak + 1 : 0;
       const bonus = noHelp && base > 0 && streak >= STREAK_FROM ? Math.ceil(base * STREAK_BONUS_RATE) : 0;   // Serienbonus: +20 % der Aufgabenpunkte
-      score += base + bonus; solved++;
+      score += base + bonus; solved++; topicPts += base + bonus;
       if (meta.easy) easyPts += base;
       fbEl.textContent = base + bonus > 0
         ? `Richtig! +${base + bonus}` + (bonus ? " (inkl. Serienbonus)" : "") + (tipsUsed ? ` (mit ${tipsUsed} Tipp${tipsUsed > 1 ? "s" : ""})` : "")
@@ -1342,7 +1392,7 @@ async function play(pkgId) {
 
   render(h("div", { class: "grid" },
     h("section", { class: "card" },
-      h("div", { class: "topbar" }, h("h2", {}, pkg.title), back()),
+      h("div", { class: "topbar" }, h("h2", {}, topic ? `${pkg.title} · ${topic.title}` : pkg.title), back()),
       qEl, graphEl, metaEl, tipEl, ansEl, fbEl, praiseEl, rankEl, suggestEl, helpEl,
       h("div", { class: "stats" },
         h("div", {}, sScore, h("span", {}, "Punkte")),
