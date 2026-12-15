@@ -96,6 +96,7 @@
   .part { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 6px; margin-top: 12px; background: #fafbfd; }
   .part-q { font-size: 1.12rem; font-weight: 600; line-height: 1.45; margin-bottom: 8px; white-space: pre-line; }
   .part .feedback { text-align: left; }
+  .msg.deutung { background: #e8f1ff; color: #1d3a6b; }
   .tools { margin-top: 0; }
   .msg.tip { background: #fff7e0; color: #5c4400; }
   .msg.help { background: #fdeaea; color: #6e1d1d; }
@@ -172,10 +173,10 @@ const GENERATORS = {
     description: "Platzhalter zum Ausprobieren der Technik",
     make() {
       const a = rnd(2, 12), b = rnd(2, 12);
-      if (Math.random() < 0.5) return { type: "num", q: `${a} · ${b} = ?`, a: String(a * b) };
+      if (Math.random() < 0.5) return { type: "num", q: `Berechne ${a} · ${b}.`, a: String(a * b) };
       const c = a + b, wrong = new Set();
       while (wrong.size < 3) { const x = c + rnd(-4, 4); if (x !== c && x > 0) wrong.add(x); }
-      return { type: "mc", q: `${a} + ${b} = ?`, opts: [c, ...wrong].map(String), correct: 0 };
+      return { type: "mc", q: `Berechne ${a} + ${b}.`, opts: [c, ...wrong].map(String), correct: 0 };
     }
   }
 };
@@ -380,7 +381,7 @@ const K0KA2 = (() => {
     const tips = [`Zähler: f(x) − f(${A}) = ${num(c)}·(x^2 − ${num(a * a)})${d ? ` + ${num(d)}·(x − ${a < 0 ? `(${A})` : A})` : ""}`,
       `3. binomische Formel: x^2 − ${num(a * a)} = ${xa}·(x + ${a < 0 ? `(${A})` : A}). Dann ${xa} kürzen.`];
     const help = "f'(a) = Grenzwert von (f(x) − f(a)) / (x − a) für x → a: Zähler mit der 3. binomischen Formel bzw. durch Ausklammern faktorisieren, (x − a) kürzen, dann x = a einsetzen.";
-    if (r < .75) return exprTask(`Für ${fx(T)} soll f'(${A}) als Grenzwert für x → ${A} bestimmt werden.\nVereinfache den Differenzenquotienten (f(x) − f(${A})) / (x − ${A}) für x ≠ ${A} so weit wie möglich und gib den Term ein.`,
+    if (r < .75) return exprTask(`Gegeben ist ${fx(T)}. Es soll f'(${A}) als Grenzwert für x → ${A} bestimmt werden.\nVereinfache den Differenzenquotienten (f(x) − f(${A})) / (x − ${A}) für x ≠ ${A} so weit wie möglich.`,
       x => c * x + c * a + d, poly([P(c, 1), P(c * a + d, 0)]), {
         pts: 10, tips, help,
         diag: [[x => c * (x - a) + d, "3. binomische Formel: x^2 − a^2 = (x − a)(x + a), nicht (x − a)^2."],
@@ -400,8 +401,7 @@ const K0KA2 = (() => {
     const T = [P(a, 2), P(b, 1), P(c, 0)], ys = a * xs * xs + b * xs + c;
     const deg = Math.atan(mm) * 180 / Math.PI, shown = Math.round((mm > 0 ? deg : 180 + deg) * 10) / 10;
     const asNum = (shown - b) / (2 * a);   // typischer Fehler: Winkel statt tan(Winkel) als Steigung
-    if (Math.random() < .4) return numTask(`An welcher Stelle hat der Graph von f den Steigungswinkel α = ${num(shown)}°?
-${fx(T)}`, String(xs), {
+    if (Math.random() < .4) return numTask(`Bestimme die Stelle, an der der Graph von f den Steigungswinkel α = ${num(shown)}° hat.\n${fx(T)}`, String(xs), {
       tol: 0.03, pts: 15, tips: ["Steigung aus dem Winkel: m = tan(α) (Taschenrechner auf DEG).", "Löse dann f'(x) = m."],
       help: "Steigungswinkel α → Steigung m = tan(α). Dann f'(x) = m lösen.",
       diag: diagList(xs, [[asNum, "Die Steigung ist tan(α), nicht α selbst."], [(Math.tan(shown) - b) / (2 * a), "Dein Taschenrechner steht auf RAD. Stelle ihn auf DEG (Grad) um!"]], 0.03) });
@@ -482,7 +482,7 @@ ${fx(T)}`, [xs, ys], "point", {
     if (r < .4) {
       const p = nz(-2, 2), k = rnd(1, 3), q = rnd(-6, 6), s = rnd(-5, 5), m = 3 * p * k * k + q;
       const T = [P(p, 3), P(q, 1), P(s, 0)];
-      return listTask(`An welchen Stellen hat der Graph von f die Steigung ${num(m)}?\n${fx(T)}`, [-k, k], {
+      return listTask(`Bestimme alle Stellen, an denen der Graph von f die Steigung ${num(m)} hat.\n${fx(T)}`, [-k, k], {
         pts: 15, tips: ["Bilde f'(x) und setze f'(x) = " + num(m) + ".", "Löse nach x^2 auf und ziehe die Wurzel – es gibt zwei Lösungen (±)."], help: "Ansatz: f'(x) = m lösen.",
         diag: [[[k], "x^2 = … hat zwei Lösungen: an die negative Lösung denken!"], [[-k], "x^2 = … hat zwei Lösungen."],
                [[-k * k, k * k], "Du musst am Ende noch die Wurzel ziehen."], [[k * k], "Du musst noch die Wurzel ziehen – und es gibt zwei Lösungen."]] });
@@ -494,17 +494,17 @@ ${fx(T)}`, [xs, ys], "point", {
     const T = [P(a, 2), P(b, 1), P(c, 0)], m = 2 * a * xs + b;
     const fprime = `f'(x) = ${poly([P(2 * a, 1), P(b, 0)])}`;
     const common = [[(m + b) / (2 * a), "Vorzeichenfehler beim Umstellen der Gleichung."], [(m - b) / a, `Die Ableitung von ${num(a)}x^2 ist ${num(2 * a)}x.`]];
-    if (kind === "stelle") return numTask(`An welcher Stelle hat der Graph von f die Steigung ${num(m)}?\n${fx(T)}`, String(xs), {
+    if (kind === "stelle") return numTask(`Bestimme die Stelle, an der der Graph von f die Steigung ${num(m)} hat.\n${fx(T)}`, String(xs), {
       pts: 10, tips: [`Bilde f'(x). (Kontrolle: ${fprime})`, `Löse f'(x) = ${num(m)} nach x auf.`], help: "Ansatz: f'(x) = m lösen.",
       diag: diagList(xs, [...common, [m, `${num(m)} ist die Steigung. Gesucht ist die Stelle x mit f'(x) = ${num(m)}.`]]) });
     if (kind === "punkt") return numTask(`Der Graph von f hat im Punkt P die Steigung ${num(m)}. Bestimme die y-Koordinate von P.\n${fx(T)}`, fAns(evalP(T, xs)), {
       pts: 15, tips: [`Löse f'(x) = ${num(m)}. (Kontrolle: ${fprime})`, "Setze die gefundene Stelle in f(x) ein (nicht in f'(x))."], help: "Erst f'(x) = m lösen, dann die x-Koordinate in f einsetzen.",
       diag: diagList(fv(evalP(T, xs)), [[xs, "Das ist die x-Koordinate. Setze sie noch in f ein."], [m, "Das ist die Steigung. Gesucht ist die y-Koordinate."]]) });
-    if (kind === "waagerecht") return numTask(`An welcher Stelle hat der Graph von f eine waagerechte Tangente?\n${fx(T)}`, String(xs), {
+    if (kind === "waagerecht") return numTask(`Bestimme die Stelle, an der der Graph von f eine waagerechte Tangente hat.\n${fx(T)}`, String(xs), {
       pts: 10, tips: ["Eine waagerechte Tangente hat die Steigung 0.", "Löse f'(x) = 0."], help: "Waagerechte Tangente: f'(x) = 0 lösen.",
       diag: diagList(xs, [[-xs, "Vorzeichenfehler beim Umstellen."], [(-b) / a, `Die Ableitung von ${num(a)}x^2 ist ${num(2 * a)}x.`]]) });
     const nn = rnd(-5, 5);
-    return numTask(`An welcher Stelle ist die Tangente an den Graphen von f parallel zur Geraden ${line(F(m), F(nn))}?\n${fx(T)}`, String(xs), {
+    return numTask(`Bestimme die Stelle, an der die Tangente an den Graphen von f parallel zur Geraden ${line(F(m), F(nn))} verläuft.\n${fx(T)}`, String(xs), {
       pts: 10, tips: ["Parallele Geraden haben die gleiche Steigung.", `Löse f'(x) = ${num(m)}.`], help: "Parallel heißt: gleiche Steigung. Ansatz f'(x) = Steigung der Geraden.",
       diag: diagList(xs, [...common, [(nn - b) / (2 * a), "Du hast den y-Achsenabschnitt verwendet. Entscheidend ist die Steigung der Geraden."]]) });
   }
@@ -566,23 +566,23 @@ ${fx(T)}`, [xs, ys], "point", {
   }
   function graph() {
     const r = Math.random();
-    const gTips = ["Wo hat der Graph von f eine waagerechte Tangente? Dort ist f'(x) = 0.", "Wo der Graph von f steigt, ist f'(x) > 0; wo er fällt, ist f'(x) < 0."];
+    const gTips = ["Suche die Stellen, an denen der Graph von f eine waagerechte Tangente hat. Dort ist f\'(x) = 0.", "Wo der Graph von f steigt, ist f'(x) > 0; wo er fällt, ist f'(x) < 0."];
     if (r < .25) {
       const { u, w, f } = cubicWithExtrema();
-      return listTask(`Oben siehst du den Graphen von f.\nLies ab: An welchen Stellen hat der Graph von f eine waagerechte Tangente, d. h. wo ist f'(x) = 0?`, [u, w], {
+      return listTask(`Gegeben ist der Graph von f (siehe Abbildung).\nEntnimm dem Graphen alle Stellen, an denen der Graph von f eine waagerechte Tangente hat (f'(x) = 0).`, [u, w], {
         graph: { f, ...view(f), name: "f" }, pts: 10, tips: gTips.slice(0, 1),
         help: "Gesucht sind die Stellen, an denen die Tangente waagerecht ist (Steigung 0) – nicht die Nullstellen von f." });
     }
     if (r < .45) {
       const { u, w, k, f } = cubicWithExtrema();
       const sign = k > 0 ? "<" : ">";
-      return listTask(`Oben siehst du den Graphen von f.\nIn welchem Bereich ${k > 0 ? "fällt" : "steigt"} der Graph von f, d. h. wo gilt f'(x) ${sign} 0? Gib die Grenzen a und b des Intervalls [a; b] ein.`, [u, w], {
+      return listTask(`Gegeben ist der Graph von f (siehe Abbildung).\nEntnimm dem Graphen das Intervall [a; b], in dem der Graph von f ${k > 0 ? "fällt" : "steigt"} (f'(x) ${sign} 0). Gib a und b an.`, [u, w], {
         graph: { f, ...view(f), name: "f" }, pts: 15, tips: gTips,
         help: `f'(x) ${sign} 0 heißt: f ${k > 0 ? "fällt" : "steigt"} dort. Die Grenzen sind die Stellen mit waagerechter Tangente.` });
     }
     if (r < .6) {
       const a = nz(-3, 3), p = rnd(-4, 4), c = rnd(-5, 5), T = [P(a, 2), P(-2 * a * p, 1), P(c, 0)];
-      return numTask(`Der Graph der Ableitung f' ist eine Gerade. An welcher Stelle schneidet er die x-Achse?\n${fx(T)}`, String(p), {
+      return numTask(`Der Graph der Ableitungsfunktion f' ist eine Gerade. Bestimme ihre Nullstelle.\n${fx(T)}`, String(p), {
         pts: 5, easy: true, tips: ["Bilde f'(x) und löse f'(x) = 0."],
         help: "Die Nullstelle von f' liegt dort, wo der Graph von f eine waagerechte Tangente hat: f'(x) = 0 lösen.",
         diag: diagList(p, [[-p, "Vorzeichenfehler beim Umstellen von f'(x) = 0."]]) });
@@ -590,13 +590,13 @@ ${fx(T)}`, [xs, ys], "point", {
     if (r < .8) {
       const sg = pick([-1, 1]), k = rnd(1, 3), s = rnd(-3, 3);
       const T = [P(sg, 3), P(-3 * sg * k * k, 1), P(s, 0)];
-      return listTask(`An welchen Stellen schneidet der Graph von f' die x-Achse?\n${fx(T)}`, [-k, k], {
+      return listTask(`Bestimme alle Nullstellen der Ableitungsfunktion f'.\n${fx(T)}`, [-k, k], {
         pts: 10, tips: [`f'(x) = ${poly(derivAll(T))}`, "Löse f'(x) = 0 nach x^2 auf und ziehe die Wurzel (±)."],
         help: "Nullstellen von f': f'(x) = 0 lösen.",
         diag: [[[k], "Es gibt zwei Lösungen (±)."], [[-k], "Es gibt zwei Lösungen (±)."], [[-k * k, k * k], "Du musst noch die Wurzel ziehen."]] });
     }
     const T = intPoly(3), t = rnd(-2, 2), d = fv(evalP(derivAll(T), t));
-    return numTask(`Steigt oder fällt der Graph von f an der Stelle ${num(t)}? Berechne dazu f'(${num(t)}).\n${fx(T)}`, ans(d), {
+    return numTask(`Berechne f'(${num(t)}). Am Vorzeichen erkennst du, ob der Graph von f an der Stelle ${num(t)} steigt oder fällt.\n${fx(T)}`, ans(d), {
       pts: 5, easy: true, tips: ["Bilde f'(x) und setze die Stelle ein. f' > 0: f steigt, f' < 0: f fällt."],
       help: "f'(x₀) > 0 → f steigt, f'(x₀) < 0 → f fällt.", diag: diagList(d, [[fv(evalP(T, t)), "Das ist der Funktionswert. Gesucht ist die Steigung f'."]]) });
   }
@@ -613,13 +613,19 @@ ${fx(T)}`, [xs, ys], "point", {
       do { a = pick([0.02, 0.03, 0.04]); b = pick([0.12, 0.18, 0.24, 0.3]); c = pick([0.3, 0.5, 0.6, 0.8]); } while (-1000 * a + 100 * b + 10 * c < -1e-9);
       const f = t => -a * t ** 3 + b * t * t + c * t, df = t => -3 * a * t * t + 2 * b * t + c;
       const vRoot = quadRoots(-3 * a, 2 * b, c).filter(t => t > 0 && t <= 10);
+      const min = t => nE(t, "Minute", "Minuten");
       return { f, df, T: 10, fs: `s(t) = ${MINUS}${num(a)}t^3 + ${num(b)}t^2 + ${num(c)}t`, ds: `s'(t) = ${MINUS}${num(3 * a)}t^2 + ${num(2 * b)}t + ${num(c)}`,
         intro: "Ein Radfahrer fährt eine Strecke ab. Die zurückgelegte Strecke (in km) nach t Minuten wird beschrieben durch",
         dom: "0 ≤ t ≤ 10",
-        a: t => `Welche Strecke hat der Radfahrer nach ${nE(t, "Minute", "Minuten")} zurückgelegt? (in km)`,
-        b: t => `Wie schnell fährt der Radfahrer nach ${nE(t, "Minute", "Minuten")}? Gib die momentane Änderungsrate in km pro Minute an.`,
-        c: (t1, t2) => `Wie groß ist die durchschnittliche Geschwindigkeit zwischen der ${t1}. und der ${t2}. Minute? (in km pro Minute)`,
-        d: vRoot.length ? { q: "Zu welchem Zeitpunkt steht der Radfahrer kurz still (Geschwindigkeit 0)? (in Minuten)", vals: vRoot, eq: "s'(t) = 0",
+        a: t => `Berechne die Strecke, die der Radfahrer nach ${min(t)} zurückgelegt hat (in km).`,
+        b: t => `Bestimme die momentane Geschwindigkeit des Radfahrers nach ${min(t)} (in km pro Minute).`,
+        c: (t1, t2) => `Berechne die durchschnittliche Geschwindigkeit des Radfahrers zwischen der ${t1}. und der ${t2}. Minute (in km pro Minute).`,
+        aD: (t, v) => `Nach ${min(t)} hat der Radfahrer ${fmt2(v)} km zurückgelegt.`,
+        bD: (t, v) => Math.abs(v) < 0.005 ? `Nach ${min(t)} steht der Radfahrer kurz still.`
+          : v > 0 ? `Nach ${min(t)} fährt der Radfahrer mit ${fmt2(v)} km pro Minute vom Start weg.` : `Nach ${min(t)} fährt der Radfahrer mit ${fmt2(-v)} km pro Minute zurück in Richtung Start.`,
+        cD: (t1, t2, v) => v >= 0 ? `Zwischen der ${t1}. und der ${t2}. Minute legt der Radfahrer im Durchschnitt ${fmt2(v)} km pro Minute zurück.`
+          : `Zwischen der ${t1}. und der ${t2}. Minute bewegt sich der Radfahrer im Durchschnitt mit ${fmt2(-v)} km pro Minute zurück in Richtung Start.`,
+        d: vRoot.length ? { q: "Bestimme den Zeitpunkt, zu dem der Radfahrer kurz stillsteht (Geschwindigkeit 0), in Minuten.", vals: vRoot, eq: "s'(t) = 0",
           wrong: [[quadRoots(-a, b, c).filter(t => t > 0), "Das ist der Zeitpunkt mit s(t) = 0. Stillstand heißt Geschwindigkeit 0: s'(t) = 0."]] } : null };
     },
     () => {   // Wasserbecken: V(t) = V0 + q t − p t²
@@ -628,16 +634,20 @@ ${fx(T)}`, [xs, ys], "point", {
       const T = Math.floor(quadRoots(-p, q, V0)[1] * 10) / 10;
       const rOpts = [10, 20, 30].filter(r => (q + r) / (2 * p) < T - 0.3);
       const rate = -pick(rOpts.length ? rOpts : [10]);
+      const zu = v => v >= 0 ? "zu" : "ab";
       return { f, df, T, fs: `V(t) = ${V0} + ${q}t ${MINUS} ${p}t^2`, ds: `V'(t) = ${q} ${MINUS} ${2 * p}t`,
         intro: "In ein Wasserbecken fließt Wasser zu und ab. Die Wassermenge (in m³) t Stunden nach 8 Uhr wird beschrieben durch",
         dom: `0 ≤ t ≤ ${num(T)}`,
-        a: t => `Wie viel Wasser ist um ${8 + t} Uhr im Becken? (in m³)`,
-        b: t => `Mit welcher Rate ändert sich die Wassermenge um ${8 + t} Uhr? Gib die momentane Änderungsrate in m³ pro Stunde an (negativ = die Wassermenge nimmt ab).`,
-        c: (t1, t2) => `Um wie viele m³ pro Stunde ändert sich die Wassermenge zwischen ${8 + t1} Uhr und ${8 + t2} Uhr durchschnittlich?`,
+        a: t => `Berechne die Wassermenge im Becken um ${8 + t} Uhr (in m³).`,
+        b: t => `Bestimme die momentane Änderungsrate der Wassermenge um ${8 + t} Uhr (in m³ pro Stunde; negativ bedeutet Abnahme).`,
+        c: (t1, t2) => `Berechne die durchschnittliche Änderungsrate der Wassermenge zwischen ${8 + t1} Uhr und ${8 + t2} Uhr (in m³ pro Stunde).`,
+        aD: (t, v) => `Um ${8 + t} Uhr befinden sich ${fmt2(v)} m³ Wasser im Becken.`,
+        bD: (t, v) => Math.abs(v) < 0.005 ? `Um ${8 + t} Uhr ändert sich die Wassermenge momentan nicht.` : `Um ${8 + t} Uhr nimmt die Wassermenge momentan um ${fmt2(Math.abs(v))} m³ pro Stunde ${zu(v)}.`,
+        cD: (t1, t2, v) => `Zwischen ${8 + t1} Uhr und ${8 + t2} Uhr nimmt die Wassermenge durchschnittlich um ${fmt2(Math.abs(v))} m³ pro Stunde ${zu(v)}.`,
         d: pick([
-          { q: "Wann ist das Becken leer? Gib die Zeit in Stunden nach 8 Uhr an.", vals: [quadRoots(-p, q, V0)[1]], eq: "V(t) = 0",
+          { q: "Bestimme den Zeitpunkt, zu dem das Becken leer ist (in Stunden nach 8 Uhr).", vals: [quadRoots(-p, q, V0)[1]], eq: "V(t) = 0",
             wrong: [[[quadRoots(-p, q, V0)[0]], "Negative Zeiten sind hier nicht sinnvoll – nimm die positive Lösung."], [[q / (2 * p)], "Das ist der Zeitpunkt mit V'(t) = 0. Leer heißt V(t) = 0."]] },
-          { q: `Zu welchem Zeitpunkt nimmt die Wassermenge um ${-rate} m³ pro Stunde ab? Gib die Zeit in Stunden nach 8 Uhr an.`, vals: [(q - rate) / (2 * p)], eq: `V'(t) = ${num(rate)}`,
+          { q: `Bestimme den Zeitpunkt, zu dem die Wassermenge um ${-rate} m³ pro Stunde abnimmt (in Stunden nach 8 Uhr).`, vals: [(q - rate) / (2 * p)], eq: `V'(t) = ${num(rate)}`,
             wrong: [[[(q + rate) / (2 * p)], `„Abnehmen um ${-rate}“ heißt V'(t) = ${num(rate)} (negativ).`]] }
         ]) };
     },
@@ -645,13 +655,17 @@ ${fx(T)}`, [xs, ys], "point", {
       const a = pick([0.2, 0.25]), b = a === 0.2 ? 2.4 : 3, c = pick([4, 6, 8, 10]);
       const f = t => c + b * t - a * t * t, df = t => b - 2 * a * t;
       const top = c + b * b / (4 * a), X = Math.round(c + (top - c) * pick([0.5, 0.6, 0.75]));
+      const steigt = v => v >= 0 ? "steigt" : "sinkt";
       return { f, df, T: 12, fs: `T(t) = ${num(c)} + ${num(b)}t ${MINUS} ${num(a)}t^2`, ds: `T'(t) = ${num(b)} ${MINUS} ${num(2 * a)}t`,
         intro: "Die Temperatur (in °C) an einem Frühlingstag t Stunden nach 6 Uhr wird beschrieben durch",
         dom: "0 ≤ t ≤ 12",
-        a: t => `Welche Temperatur herrscht um ${6 + t} Uhr? (in °C)`,
-        b: t => `Wie schnell ändert sich die Temperatur um ${6 + t} Uhr? Gib die momentane Änderungsrate in °C pro Stunde an.`,
-        c: (t1, t2) => `Um wie viel Grad pro Stunde ändert sich die Temperatur zwischen ${6 + t1} Uhr und ${6 + t2} Uhr im Mittel?`,
-        d: { q: `Zu welchen Zeitpunkten beträgt die Temperatur ${X} °C? Gib die Zeiten in Stunden nach 6 Uhr an.`, vals: quadRoots(-a, b, c - X), eq: `T(t) = ${X}`,
+        a: t => `Berechne die Temperatur um ${6 + t} Uhr (in °C).`,
+        b: t => `Bestimme die momentane Änderungsrate der Temperatur um ${6 + t} Uhr (in °C pro Stunde).`,
+        c: (t1, t2) => `Berechne die mittlere Änderungsrate der Temperatur zwischen ${6 + t1} Uhr und ${6 + t2} Uhr (in °C pro Stunde).`,
+        aD: (t, v) => `Um ${6 + t} Uhr beträgt die Temperatur ${fmt2(v)} °C.`,
+        bD: (t, v) => Math.abs(v) < 0.005 ? `Um ${6 + t} Uhr ändert sich die Temperatur momentan nicht.` : `Um ${6 + t} Uhr ${steigt(v)} die Temperatur momentan um ${fmt2(Math.abs(v))} °C pro Stunde.`,
+        cD: (t1, t2, v) => Math.abs(v) < 0.005 ? `Um ${6 + t2} Uhr ist es genauso warm wie um ${6 + t1} Uhr.` : `Zwischen ${6 + t1} Uhr und ${6 + t2} Uhr ${steigt(v)} die Temperatur im Mittel um ${fmt2(Math.abs(v))} °C pro Stunde.`,
+        d: { q: `Bestimme alle Zeitpunkte, zu denen die Temperatur ${X} °C beträgt (in Stunden nach 6 Uhr).`, vals: quadRoots(-a, b, c - X), eq: `T(t) = ${X}`,
           wrong: [[quadRoots(-a, b, c - X).slice(0, 1), "Es gibt zwei Zeitpunkte – einen am Vormittag und einen am Nachmittag."], [quadRoots(-a, b, c - X).slice(1), "Es gibt zwei Zeitpunkte."]] } };
     },
     () => {   // Pflanze: h(t) = c + b t² − a t³ (wächst im betrachteten Zeitraum)
@@ -659,13 +673,17 @@ ${fx(T)}`, [xs, ys], "point", {
       const f = t => c + b * t * t - a * t ** 3, df = t => 2 * b * t - 3 * a * t * t;
       const T = Math.min(10, Math.floor(2 * b / (3 * a)));
       const vmax = b * b / (3 * a), v = Math.max(1, Math.round(vmax * pick([0.5, 0.6, 0.7])));
+      const wo = t => nE(t, "Woche", "Wochen");
       return { f, df, T, fs: `h(t) = ${num(c)} + ${num(b)}t^2 ${MINUS} ${num(a)}t^3`, ds: `h'(t) = ${num(2 * b)}t ${MINUS} ${num(3 * a)}t^2`,
         intro: "Die Höhe einer Sonnenblume (in cm) t Wochen nach dem Einpflanzen wird beschrieben durch",
         dom: `0 ≤ t ≤ ${T}`,
-        a: t => `Wie hoch ist die Pflanze nach ${nE(t, "Woche", "Wochen")}? (in cm)`,
-        b: t => `Wie schnell wächst die Pflanze nach ${nE(t, "Woche", "Wochen")}? Gib die momentane Wachstumsrate in cm pro Woche an.`,
-        c: (t1, t2) => `Um wie viele cm pro Woche wächst die Pflanze zwischen der ${t1}. und der ${t2}. Woche im Durchschnitt?`,
-        d: { q: `Zu welchen Zeitpunkten wächst die Pflanze genau ${v} cm pro Woche? Gib alle Zeitpunkte (in Wochen) an.`,
+        a: t => `Berechne die Höhe der Pflanze nach ${wo(t)} (in cm).`,
+        b: t => `Bestimme die momentane Wachstumsrate der Pflanze nach ${wo(t)} (in cm pro Woche).`,
+        c: (t1, t2) => `Berechne die durchschnittliche Wachstumsrate der Pflanze zwischen der ${t1}. und der ${t2}. Woche (in cm pro Woche).`,
+        aD: (t, val) => `Nach ${wo(t)} ist die Sonnenblume ${fmt2(val)} cm hoch.`,
+        bD: (t, val) => `Nach ${wo(t)} wächst die Sonnenblume momentan um ${fmt2(val)} cm pro Woche.`,
+        cD: (t1, t2, val) => `Zwischen der ${t1}. und der ${t2}. Woche wächst die Sonnenblume im Durchschnitt um ${fmt2(val)} cm pro Woche.`,
+        d: { q: `Bestimme alle Zeitpunkte, zu denen die Pflanze genau ${v} cm pro Woche wächst (in Wochen).`,
           vals: quadRoots(-3 * a, 2 * b, -v).filter(t => t >= 0 && t <= T), eq: `h'(t) = ${v}`,
           wrong: [[quadRoots(-3 * a, 2 * b, -v).filter(t => t >= 0 && t <= T).slice(0, 1), "Prüfe, ob es noch eine zweite Lösung im Zeitraum gibt."]] } };
     },
@@ -673,16 +691,21 @@ ${fx(T)}`, [xs, ys], "point", {
       const v0 = pick([15, 20, 25]), h0 = pick([0, 1.5, 2]);
       const f = t => h0 + v0 * t - 5 * t * t, df = t => v0 - 10 * t;
       const land = quadRoots(-5, v0, h0)[1], T = Math.floor(land * 10) / 10, H = pick([5, 10]);
+      const sec = t => nE(t, "Sekunde", "Sekunden");
+      const steigt = v => v >= 0 ? "steigt" : "fällt";
       return { f, df, T, fs: `h(t) = ${h0 ? num(h0) + " + " : ""}${v0}t ${MINUS} 5t^2`, ds: `h'(t) = ${v0} ${MINUS} 10t`,
         intro: "Ein Ball wird senkrecht nach oben geworfen. Seine Höhe (in m) nach t Sekunden wird beschrieben durch",
         dom: `0 ≤ t ≤ ${num(T)}`,
-        a: t => `In welcher Höhe befindet sich der Ball nach ${nE(t, "Sekunde", "Sekunden")}? (in m)`,
-        b: t => `Wie schnell bewegt sich der Ball nach ${nE(t, "Sekunde", "Sekunden")}? Gib die momentane Änderungsrate der Höhe in m/s an (negativ = der Ball fällt).`,
-        c: (t1, t2) => `Wie groß ist die mittlere Geschwindigkeit des Balls zwischen t = ${t1} s und t = ${t2} s? (in m/s)`,
+        a: t => `Berechne die Höhe des Balls nach ${sec(t)} (in m).`,
+        b: t => `Bestimme die momentane Geschwindigkeit des Balls nach ${sec(t)} (in m/s; negativ bedeutet, dass der Ball fällt).`,
+        c: (t1, t2) => `Berechne die mittlere Geschwindigkeit des Balls zwischen t = ${t1} s und t = ${t2} s (in m/s).`,
+        aD: (t, v) => `Nach ${sec(t)} befindet sich der Ball in ${fmt2(v)} m Höhe.`,
+        bD: (t, v) => Math.abs(v) < 0.005 ? `Nach ${sec(t)} bewegt sich der Ball kurz weder nach oben noch nach unten.` : `Nach ${sec(t)} ${steigt(v)} der Ball momentan mit ${fmt2(Math.abs(v))} m/s.`,
+        cD: (t1, t2, v) => Math.abs(v) < 0.005 ? `Nach ${t2} s ist der Ball wieder auf derselben Höhe wie nach ${t1} s.` : `Zwischen t = ${t1} s und t = ${t2} s ${steigt(v)} der Ball im Mittel mit ${fmt2(Math.abs(v))} m/s.`,
         d: pick([
-          { q: "Wann trifft der Ball auf dem Boden auf? (in Sekunden)", vals: [land], eq: "h(t) = 0",
+          { q: "Bestimme den Zeitpunkt, zu dem der Ball auf dem Boden auftrifft (in Sekunden).", vals: [land], eq: "h(t) = 0",
             wrong: [[[v0 / 10], "Zu diesem Zeitpunkt ist h'(t) = 0. Auf dem Boden heißt h(t) = 0."], [[quadRoots(-5, v0, h0)[0]], "Negative Zeiten sind nicht sinnvoll."]] },
-          { q: `Zu welchen Zeitpunkten ist der Ball genau ${H} m hoch? (in Sekunden)`, vals: quadRoots(-5, v0, h0 - H).filter(t => t >= 0), eq: `h(t) = ${H}`,
+          { q: `Bestimme alle Zeitpunkte, zu denen der Ball genau ${H} m hoch ist (in Sekunden).`, vals: quadRoots(-5, v0, h0 - H).filter(t => t >= 0), eq: `h(t) = ${H}`,
             wrong: [[quadRoots(-5, v0, h0 - H).filter(t => t >= 0).slice(0, 1), "Der Ball ist zweimal auf dieser Höhe – einmal beim Steigen, einmal beim Fallen."]] }
         ]) };
     }
@@ -695,23 +718,26 @@ ${fx(T)}`, [xs, ys], "point", {
     const t1 = rnd(0, Math.floor(ctx.T) - 2), t2 = rnd(t1 + 1, Math.floor(ctx.T));
     const fn = ctx.fs.split("(")[0], dn = fn + "'";
     const avg = (ctx.f(t2) - ctx.f(t1)) / (t2 - t1);
+    // a)–c): entweder im Sachkontext formuliert oder mit Funktionsschreibweise + „deute im Sachzusammenhang“
+    const deute = Math.random() < .5;
+    const R = " Runde auf 2 Nachkommastellen.";
     const parts = [
-      numTask(ctx.a(ti) + " Runde auf 2 Nachkommastellen.", ans2(ctx.f(ti)), {
+      numTask((deute ? `Berechne ${fn}(${ti}) und deute das Ergebnis im Sachzusammenhang.` : ctx.a(ti)) + R, ans2(ctx.f(ti)), {
         pts: 10, tips: [`Gesucht ist ein Funktionswert: Setze t = ${ti} in ${fn}(t) ein.`],
-        help: `Der Funktionswert ${fn}(t) gibt den Bestand zum Zeitpunkt t an – hier ${fn}(${ti}).`,
+        help: `Der Funktionswert ${fn}(t) gibt den Bestand zum Zeitpunkt t an – hier ${fn}(${ti}).`, deutung: ctx.aD(ti, ctx.f(ti)),
         diag: diagList(ctx.f(ti), [[ctx.df(ti), `Das ist die Änderungsrate ${dn}(${ti}). Gesucht ist der Bestand selbst: ${fn}(${ti}).`]]) }),
-      numTask(ctx.b(tb) + " Runde auf 2 Nachkommastellen.", ans2(ctx.df(tb)), {
+      numTask((deute ? `Berechne ${dn}(${tb}) und deute das Ergebnis im Sachzusammenhang.` : ctx.b(tb)) + R, ans2(ctx.df(tb)), {
         pts: 15, tips: [`Die momentane Änderungsrate ist die Ableitung ${dn}(t).`, `${ctx.ds}. Setze t = ${tb} ein.`],
-        help: `Momentane Änderungsrate = Ableitung. Hier: ${ctx.ds}`,
+        help: `Momentane Änderungsrate = Ableitung. Hier: ${ctx.ds}`, deutung: ctx.bD(tb, ctx.df(tb)),
         diag: diagList(ctx.df(tb), [[ctx.f(tb), `Das ist der Funktionswert ${fn}(${tb}). Gesucht ist die Änderungsrate ${dn}(${tb}).`],
           [ctx.f(tb) / tb, "Das ist eine durchschnittliche Änderungsrate seit dem Start. Gesucht ist die momentane: die Ableitung."]]) }),
-      numTask(ctx.c(t1, t2) + " Runde auf 2 Nachkommastellen.", ans2(avg), {
+      numTask((deute ? `Berechne die mittlere Änderungsrate von ${fn} im Intervall [${t1}; ${t2}] und deute das Ergebnis im Sachzusammenhang.` : ctx.c(t1, t2)) + R, ans2(avg), {
         pts: 15, tips: ["Mittlere Änderungsrate = Differenzenquotient.", `(${fn}(${t2}) − ${fn}(${t1})) / (${t2} − ${t1})`],
-        help: `Mittlere Änderungsrate = (${fn}(t₂) − ${fn}(t₁)) / (t₂ − t₁).`,
+        help: `Mittlere Änderungsrate = (${fn}(t₂) − ${fn}(t₁)) / (t₂ − t₁).`, deutung: ctx.cD(t1, t2, avg),
         diag: diagList(avg, [[ctx.f(t2) - ctx.f(t1), `Noch durch die Zeitdauer ${t2 - t1} teilen.`],
           [(ctx.df(t1) + ctx.df(t2)) / 2, "Nicht die momentanen Raten mitteln – nimm den Differenzenquotienten."], [ctx.df(t2), "Das ist eine momentane Änderungsrate. Gesucht ist die mittlere."]]) }),
-      listTask(ctx.d.q + (ctx.d.vals.length > 1 ? " Mehrere Lösungen mit ; trennen." : "") + " Runde auf 2 Nachkommastellen.", ctx.d.vals.map(x => Math.round(x * 100) / 100), {
-        tol: 0.011, pts: 20, tips: [`Ansatz: ${ctx.d.eq}`, "Löse die Gleichung (z. B. mit der Mitternachtsformel) und prüfe, welche Lösungen im Definitionsbereich liegen."],
+      listTask(ctx.d.q + (ctx.d.vals.length > 1 ? " Gib mehrere Lösungen mit ; getrennt an." : "") + R, ctx.d.vals.map(x => Math.round(x * 100) / 100), {
+        tol: 0.011, pts: 20, tips: [`Ansatz: ${ctx.d.eq}`, "Löse die Gleichung (z. B. mit der Mitternachtsformel) und überprüfe, welche Lösungen im Definitionsbereich liegen."],
         help: `Ansatz: ${ctx.d.eq}. Nur Lösungen im Bereich ${ctx.dom} sind sinnvoll.`,
         diag: (ctx.d.wrong || []).filter(([v]) => v.length).map(([v, m]) => [v.map(x => Math.round(x * 100) / 100), m]) })
     ];
@@ -1617,7 +1643,9 @@ async function play(pkgId, topicId, carry) {
       if (multi) {
         fb.replaceChildren(...node); fb.className = "feedback " + cls;
         ans.querySelectorAll("input, button").forEach(e => { e.disabled = true; });
-        help.replaceChildren(); drawMeta(); onDone();
+        help.replaceChildren(...(t.deutung ? [h("div", { class: "msg deutung" }, h("b", {}, "Deutung im Sachzusammenhang: "), t.deutung,
+          h("div", { class: "hint" }, "Vergleiche mit deiner eigenen Deutung."))] : []));
+        drawMeta(); onDone();
       } else {
         fbEl.replaceChildren(...node); fbEl.className = "feedback " + cls;
         next();
