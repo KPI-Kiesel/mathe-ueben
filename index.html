@@ -53,6 +53,10 @@
   .task { white-space: pre-line; }
   .task.long { font-size: 1.3rem; font-weight: 600; text-align: left; }
   .mc button { white-space: normal; }
+  .frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 .12em; font-size: .9em; line-height: 1.2; }
+  .frac > .fn { border-bottom: 1.5px solid currentColor; padding: 0 .2em .05em; }
+  .frac > .fd { padding: .05em .2em 0; }
+  .frac sup { font-size: .75em; }
   .vec { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.15;
          padding: 0 .45em; margin: .15em .2em; border-left: 2px solid currentColor; border-right: 2px solid currentColor; border-radius: .8em / 2em; }
   .feedback { min-height: 1.6em; text-align: center; font-weight: 600; font-size: 1.05rem; margin-top: 10px; }
@@ -913,21 +917,100 @@ const card = (title, ...kids) => h("section", { class: "card" }, title ? h("h2",
 const msg = (text, kind) => h("div", { class: "msg " + (kind || "") }, text);
 const label = text => h("label", {}, text);
 
-/* Hochzahlen: x^2, e^{2x} → hochgestellt (sicher, ohne innerHTML) */
+/* Mathematische Schreibweise darstellen:
+   {{1;2;3}} → Spaltenvektor, a/b → Bruch mit Bruchstrich, x^2 / e^{2x} → Hochzahl (alles ohne innerHTML).
+   Brüche werden so gesetzt, wie der Term-Leser rechnet: 1/2x = ½·x, 3/x^2 = 3 durch x², 1/(2x) = 1 durch 2x. */
+function supText(s) {
+  const frag = document.createDocumentFragment();
+  const re = /\^(?:\{([^}]*)\}|\(([^()]*)\)|([-−]?[A-Za-z0-9]+(?:[.,][0-9]+)?))/g;
+  let last = 0, m;
+  while ((m = re.exec(s))) {
+    if (m.index > last) frag.append(s.slice(last, m.index));
+    frag.append(h("sup", {}, m[1] ?? m[2] ?? m[3]));
+    last = re.lastIndex;
+  }
+  frag.append(s.slice(last));
+  return frag;
+}
+const ATOM = /[0-9A-Za-zÄÖÜäöüΔαβγδ√'₀-₉]/;
+function matchClose(s, k, open, close) {       // passende schließende Klammer ab Position k
+  let depth = 0;
+  for (let m = k; m < s.length; m++) { if (s[m] === open) depth++; else if (s[m] === close && --depth === 0) return m + 1; }
+  return -1;
+}
+function matchOpen(s, k, open, close) {        // passende öffnende Klammer rückwärts ab Position k
+  let depth = 0;
+  for (let m = k; m >= 0; m--) { if (s[m] === close) depth++; else if (s[m] === open && --depth === 0) return m; }
+  return -1;
+}
+function leftOperand(s, i) {
+  let e = i; while (e > 0 && s[e - 1] === " ") e--;
+  let b = e;
+  if (!b) return null;
+  if (s[b - 1] === ")") {
+    b = matchOpen(s, b - 1, "(", ")"); if (b < 0) return null;
+    while (b > 0 && /[A-Za-z']/.test(s[b - 1])) b--;        // f(b) − …
+    return [b, e];
+  }
+  while (b > 0) {
+    const ch = s[b - 1];
+    if (ch === "}") { const k = matchOpen(s, b - 1, "{", "}"); if (k < 0) break; b = k; continue; }
+    if (ch === "^" || ATOM.test(ch) || /[,.]/.test(ch) && /[0-9]/.test(s[b - 2] || "")) { b--; continue; }
+    break;
+  }
+  while (b < e && /[,.^]/.test(s[b])) b++;
+  return b < e ? [b, e] : null;
+}
+function rightOperand(s, i) {
+  let b = i + 1; while (b < s.length && s[b] === " ") b++;
+  let e = b;
+  if (s[e] === "(") { e = matchClose(s, e, "(", ")"); if (e < 0) return null; }
+  else if (s[e] === "√") {
+    e++;
+    if (s[e] === "(") { e = matchClose(s, e, "(", ")"); if (e < 0) return null; }
+    else while (e < s.length && /[0-9A-Za-z]/.test(s[e])) e++;
+  } else if (/[0-9]/.test(s[e] || "")) {                       // nur die Zahl: 2/3x = ⅔·x
+    while (e < s.length && /[0-9]/.test(s[e])) e++;
+    if (/[.,]/.test(s[e] || "") && /[0-9]/.test(s[e + 1] || "")) { e++; while (e < s.length && /[0-9]/.test(s[e])) e++; }
+  } else {
+    while (e < s.length && /[A-Za-zΔ'₀-₉]/.test(s[e])) e++;  // Variable, Name
+    if (e > b && s[e] === "(" && /[A-Za-z']/.test(s[e - 1])) { const g = matchClose(s, e, "(", ")"); if (g > 0) e = g; }   // f(…)
+  }
+  if (e > b && s[e] === "^") {                                 // Hochzahl gehört zum Nenner
+    let k = e + 1;
+    if (s[k] === "{") k = matchClose(s, k, "{", "}");
+    else if (s[k] === "(") k = matchClose(s, k, "(", ")");
+    else { if (/[-−]/.test(s[k])) k++; while (k < s.length && /[0-9A-Za-z]/.test(s[k])) k++; }
+    if (k > e + 1) e = k;
+  }
+  return e > b ? [b, e] : null;
+}
+const stripParens = t => { t = t.trim(); return t[0] === "(" && matchClose(t, 0, "(", ")") === t.length ? t.slice(1, -1).trim() : t; };
+const UNIT = /^(m|km|cm|m³)$/;
+function fracText(s) {
+  for (let i = s.indexOf("/"); i >= 0; i = s.indexOf("/", i + 1)) {
+    if (s[i + 1] === "/" || s[i - 1] === "/") continue;
+    const L = leftOperand(s, i), Rr = rightOperand(s, i);
+    if (!L || !Rr) continue;
+    const num = s.slice(L[0], L[1]), den = s.slice(Rr[0], Rr[1]);
+    if (UNIT.test(num.trim()) && /^(s|h|min)$/.test(den.trim())) continue;   // Einheiten wie m/s bleiben stehen
+    let a = L[0], z = Rr[1];
+    if (s[a - 1] === "(" && s[z] === ")" && /^[0-9]+$/.test(num) && /^[0-9]+$/.test(den)) { a--; z++; }   // (2/3)x → ⅔x
+    const frag = document.createDocumentFragment();
+    frag.append(fracText(s.slice(0, a)),
+      h("span", { class: "frac" }, h("span", { class: "fn" }, fracText(stripParens(num))), h("span", { class: "fd" }, fracText(stripParens(den)))),
+      fracText(s.slice(z)));
+    return frag;
+  }
+  return supText(s);
+}
 function mathText(s) {
   s = String(s ?? "");
   const frag = document.createDocumentFragment();
   for (const part of s.split(/(\{\{[^}]*\}\})/)) {
     const v = part.match(/^\{\{([^}]*)\}\}$/);          // {{1;2;3}} → Spaltenvektor
-    if (v) { frag.append(h("span", { class: "vec" }, v[1].split(";").map(x => h("span", {}, x.trim())))); continue; }
-    const re = /\^(?:\{([^}]*)\}|([-−]?[A-Za-z0-9.,]+))/g;
-    let last = 0, m;
-    while ((m = re.exec(part))) {
-      if (m.index > last) frag.append(part.slice(last, m.index));
-      frag.append(h("sup", {}, m[1] !== undefined ? m[1] : m[2]));
-      last = re.lastIndex;
-    }
-    frag.append(part.slice(last));
+    if (v) { frag.append(h("span", { class: "vec" }, v[1].split(";").map(x => h("span", {}, fracText(x.trim()))))); continue; }
+    frag.append(fracText(part));
   }
   return frag;
 }
