@@ -120,6 +120,20 @@
   .plot.sketch { max-width: 360px; }
   .plot .mark { fill: #d64545; }
   .plot .mlabel { font-size: 15px; font-weight: 700; fill: #d64545; }
+  .plot .face { fill: #fdf1c7; stroke: none; }
+  .plot .face.q { fill: #e3efd2; }
+  .plot .face.qhl { fill: #fbe0e0; }
+  .plot .face.none { fill: none; }
+  .plot .edge.hl { stroke: #d64545; stroke-width: 3; }
+  .plot .edge.hl2 { stroke: #2f6fd6; stroke-width: 2.6; }
+  .plot .edge.aux { stroke: #2f6fd6; stroke-width: 1.6; stroke-dasharray: 5 4; }
+  .plot .edge.thin { stroke-width: 1.4; }
+  .plot ellipse.edge { fill: none; }
+  .plot .ra { fill: none; stroke: #1d2433; stroke-width: 1.2; }
+  .plot .ra-dot { fill: #1d2433; }
+  .plot .slabel { font-size: 14px; fill: #1d2433; font-weight: 600; }
+  .plot .slabel.hl { fill: #d64545; font-weight: 700; }
+  .plot .slabel.hl2 { fill: #2f6fd6; font-weight: 700; }
   .graph-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
   .graph-grid figure { margin: 0; text-align: center; }
   .graph-grid figcaption { font-weight: 700; margin-top: 4px; }
@@ -136,6 +150,20 @@
   .guide td { vertical-align: top; }
   .guide code { font-size: 1rem; white-space: nowrap; display: inline-block; margin: 0 14px 2px 0; }
   table.tbl.guide td:last-child { text-align: left; white-space: normal; }
+  .scroll { overflow-x: auto; }
+  table.tbl.stattbl th, table.tbl.stattbl td { padding: 6px 6px; font-size: 14px; }
+  table.tbl.stattbl th.num, table.tbl.stattbl td.num { text-align: right; white-space: nowrap; }
+  table.tbl.stattbl td:first-child { text-align: left; white-space: normal; }
+  table.tbl.stattbl tr.clickable { cursor: pointer; }
+  table.tbl.stattbl tr.clickable:hover, table.tbl.stattbl tr.active { background: #eef3fd; }
+  table.tbl.stattbl tr.sub td { background: #f8f9fc; color: #4b5468; font-size: 13px; }
+  table.tbl.stattbl tr.sub td:first-child { padding-left: 26px; }
+  .quote { display: inline-block; min-width: 46px; padding: 1px 6px; border-radius: 6px; font-weight: 600; text-align: center; }
+  .quote.good { background: #dcf3e3; color: #1d7a3e; }
+  .quote.mid { background: #fdf0d2; color: #8a5a00; }
+  .quote.low { background: #fbe0e0; color: #b42318; }
+  .stat-topic { margin-top: 14px; }
+  .stat-topic h3 { margin-bottom: 4px; }
   .guide-details { margin-top: 14px; }
   .guide-details summary { cursor: pointer; font-weight: 600; }
   .duel-row { padding: 8px 6px; border-radius: 8px; }
@@ -866,11 +894,46 @@ Bestimme die Koordinaten von ${ask}.`, P8[ask], "point", {
       help: "Auf einer Achse: die beiden anderen Koordinaten sind 0. In einer Ebene: die dritte Koordinate ist 0 (z. B. x₁x₂-Ebene → x₃ = 0)." });
   }
 
-  // Themenname an jede Aufgabe hängen (für Zusammenfassung und Empfehlungen)
+  // Aufgabentypen für die Auswertung im Lehrerbereich (erste passende Regel gilt)
+  const TYP = [
+    [/Vereinfache den Differenzenquotienten/, "Grenzwert: Differenzenquotient vereinfachen"],
+    [/als Grenzwert/, "Ableitung als Grenzwert (x → a)"],
+    [/mithilfe des Graphen die mittlere/, "Differenzenquotient am Graphen"],
+    [/zeichnerisch/, "Tangentensteigung zeichnerisch"],
+    [/Differenzenquotienten|mittlere Änderungsrate von f/, "Differenzenquotient / mittlere Änderungsrate"],
+    [/Ableitungsfunktion f'\(x\)/, "Ableitungsfunktion bestimmen"],
+    [/Gleichung der Tangente/, "Tangentengleichung"],
+    [/Gleichung der Normalen/, "Normalengleichung"],
+    [/(Stelle|Punkt)[^.]*den Steigungswinkel/, "Stelle/Punkt mit vorgegebenem Steigungswinkel"],
+    [/Steigungswinkel/, "Steigungswinkel berechnen"],
+    [/Bestimme b\./, "Tangente: y-Achsenabschnitt b"],
+    [/Steigung der Normalen/, "Normalensteigung"],
+    [/Entnimm[^]*waagerechte Tangente/, "Graph: Stellen mit waagerechter Tangente"],
+    [/Entnimm[^]*fällt/, "Graph: Intervall, in dem f fällt"],
+    [/Entnimm[^]*steigt/, "Graph: Intervall, in dem f steigt"],
+    [/Ableitungsfunktion f' ist eine Gerade/, "Nullstelle von f' (Gerade)"],
+    [/Nullstellen der Ableitungsfunktion/, "Nullstellen von f'"],
+    [/Am Vorzeichen/, "Steigt oder fällt? (Vorzeichen von f')"],
+    [/waagerechte Tangente/, "Waagerechte Tangente"],
+    [/parallel[^]*Tangente|Tangente[^]*parallel/, "Parallele Tangente"],
+    [/Funktionswert[^.]*gleich/, "Stellen mit vorgegebenem Funktionswert"],
+    [/Bestimme den Funktionswert/, "Funktionswert berechnen"],
+    [/alle Stellen, an denen der Graph von f die Steigung/, "Alle Stellen mit vorgegebener Steigung"],
+    [/Stelle, an der (der Graph von f|die Tangente)[^.]*Steigung/, "Stelle mit vorgegebener Steigung"],
+    [/hat im Punkt P die Steigung/, "Punkt mit vorgegebener Steigung"],
+    [/Steigung der Tangente/, "Tangentensteigung im Punkt"],
+    [/^Berechne f'\(|Steigung des Graphen von f an der Stelle|Ableitung von f an der Stelle/, "Ableitung an einer Stelle"],
+    [/Abstand/, "Abstand zweier Punkte"], [/Betrag des Vektors/, "Betrag eines Vektors"], [/Mittelpunkt/, "Mittelpunkt einer Strecke"],
+    [/-Fache des Vektors/, "Punkt über Vielfaches eines Vektors"], [/Vielfaches k/, "Parallelität: Faktor k"], [/Parallelogramm/, "Parallelogramm: vierter Punkt"],
+    [/Quader|Würfel/, "Quader und Würfel"], [/Vektor von A nach B\./, "Vektor zwischen zwei Punkten"], [/Achse|Ebene/, "Punkte auf Achsen und in Ebenen"]
+  ];
+  const typOf = q => (TYP.find(([re]) => re.test(String(q))) || [])[1];
+  const SACH_TYP = ["Sachaufgabe a) Funktionswert deuten", "Sachaufgabe b) momentane Änderungsrate", "Sachaufgabe c) mittlere Änderungsrate", "Sachaufgabe d) Zeitpunkte bestimmen"];
+  // Themenname und Aufgabentyp an jede Aufgabe hängen (für Zusammenfassung, Empfehlungen und Auswertung)
   const tag = (fn, topic) => () => {
     const t = fn();
-    if (t.parts) return { ...t, topic, parts: t.parts.map(p => ({ topic, ...p })) };
-    return { topic, ...t };
+    if (t.parts) return { ...t, topic, parts: t.parts.map((p, i) => ({ topic, ...p, typ: p.typ || (topic === "Sachaufgaben" ? SACH_TYP[i] : typOf(p.q)) })) };
+    return { topic, ...t, typ: t.typ || typOf(t.q) };
   };
   const T1 = tag(regeln, "Ableitungsregeln"), T2 = tag(diffq, "Differenzenquotient & Ableitung als Grenzwert"), T3 = tag(tangente, "Tangente & Normale"),
         T4 = tag(typisch, "Typische Aufgaben"), T5 = tag(graph, "Graph & Ableitungsgraph"), T6 = tag(sach, "Sachaufgaben"),
@@ -893,6 +956,788 @@ Bestimme die Koordinaten von ${ask}.`, P8[ask], "point", {
   };
 })();
 Object.assign(GENERATORS, K0KA2);
+/* ======================================================================
+   Paket-Reihe Klasse 9 (Realschule) · Klassenarbeit 2
+   Quadratische Gleichungen (rein quadratisch, Nullprodukt, Lösungsformel, Bruchgleichungen)
+   und Satz des Pythagoras (Flächen, Seitenlängen, ebene Figuren, Körper, Sachaufgaben).
+   Die IDs (ka2kl9, t1 …) bitte nie ändern – daran hängen die Ranglisten.
+   ====================================================================== */
+const KL9KA2 = (() => {
+  let KIND = null;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const nz = (a, b) => { let x; do x = rnd(a, b); while (x === 0); return x; };
+  const MINUS = "−";
+  const r4 = x => Math.round(x * 10000) / 10000;
+  const num = x => (r4(x) < 0 ? MINUS : "") + String(Math.abs(r4(x))).replace(".", ",");
+  const ans = x => String(r4(x)).replace(".", ",");
+  const r1 = x => Math.round(x * 10) / 10;
+  const a1 = x => (Number.isInteger(r4(x)) ? String(r4(x)) : r1(x).toFixed(1).replace(".", ",")).replace("-", MINUS);
+  const a2 = x => (Number.isInteger(r4(x)) ? String(r4(x)) : (Math.round(x * 100) / 100).toFixed(2).replace(".", ",")).replace("-", MINUS);
+  const isSq = n => n >= 0 && Number.isInteger(Math.sqrt(n));
+  const close = (a, b, t = 1e-6) => Math.abs(a - b) <= t;
+
+  /* Terme schreiben: [[Koeffizient, Hochzahl], …] → "3x^2 − 2x + 5" */
+  function term(c, p, first) {
+    if (c === 0) return "";
+    const neg = c < 0, a = Math.abs(c);
+    const coef = p === 0 ? num(a) : a === 1 ? "" : num(a);
+    const body = p === 0 ? coef : p === 1 ? `${coef}x` : `${coef}x^${p}`;
+    return first ? (neg ? MINUS : "") + body : (neg ? ` ${MINUS} ` : " + ") + body;
+  }
+  const poly = T => { const ts = T.filter(([c]) => c !== 0); return ts.length ? ts.map(([c, p], i) => term(c, p, i === 0)).join("") : "0"; };
+  const lin = (a, b) => poly([[1, 1], [b, 0]]);           // x + b
+  const pm = v => v === 0 ? "" : v > 0 ? ` + ${num(v)}` : ` ${MINUS} ${num(-v)}`;
+
+  /* Aufgabentypen */
+  const numTask = (q, a, o = {}) => ({ type: "num", q, a: String(a), show: String(a).replace(/^-/, MINUS), ...o,
+    diag: (o.diag || []).filter(([v]) => Number.isFinite(v) && Math.abs(v - parseNum(String(a).split(";")[0])) > (o.tol || 0) + 0.02) });
+  const sameList = (a, b, tol = 1e-6) => { const x = [...a].sort((p, q) => p - q), y = [...b].sort((p, q) => p - q); return x.length === y.length && x.every((v, i) => Math.abs(v - y[i]) <= tol + 1e-9); };
+  const showList = (vals, f = num) => vals.length ? vals.map(f).join("; ") : "keine Lösung";
+  const listTask = (q, vals, o = {}) => ({ type: "list", q, vals, show: o.show || showList(vals), ...o,
+    diag: (o.diag || []).filter(([v]) => Array.isArray(v) && v.every(Number.isFinite) && !sameList(v, vals, o.tol || 0)) });
+  const exprTask = (q, f, show, o = {}) => ({ type: "expr", q, f, show, v: "x", ...o, diag: (o.diag || []).filter(([g]) => !sameFn(g, f)) });
+  // gerundete Länge: Toleranz deckt Rundung auf eine Nachkommastelle und gerundete Zwischenergebnisse ab
+  const lenTask = (q, exact, o = {}) => {
+    const alt = (o.alt || []).filter(Number.isFinite);
+    const tol = 0.06 + Math.max(0, ...alt.map(v => Math.abs(v - exact)));
+    return numTask(q, a1(exact), { tol: Math.round(tol * 100) / 100, ...o, alt: undefined });
+  };
+  const pmList = s => s === 0 ? [0] : [s, -s];
+
+  const HELP_REIN = "Rein quadratische Gleichung: 1. Alle x² auf eine Seite, alle Zahlen auf die andere Seite bringen. 2. Durch die Zahl vor x² teilen. 3. Wurzel ziehen: x² = 25 hat die Lösungen 5 und −5, x² = 0 nur x = 0, x² = −16 hat keine Lösung.";
+  const HELP_PQ = "Gleichung zuerst in die Normalform x² + px + q = 0 bringen (alles auf eine Seite, dann durch die Zahl vor x² teilen). Dann x₁,₂ = −p/2 ± √((p/2)² − q).";
+  const TIP_PQ = "Lösungsformel: x₁,₂ = −p/2 ± √((p/2)² − q). p ist die Zahl vor dem x, q die Zahl ohne x – jeweils mit Vorzeichen.";
+  const TIP_ROUND = "Runde erst das Endergebnis. Mit ungerundeten Zwischenergebnissen weiterrechnen (Taschenrechner-Speicher).";
+
+  /* typische Fehler bei rein quadratischen Gleichungen x² = R */
+  function reinDiag(R, extra = []) {
+    const d = [];
+    if (R > 0) {
+      const s = Math.sqrt(R);
+      d.push([[s], "Es gibt zwei Lösungen: Auch die negative Zahl ergibt quadriert dasselbe, z. B. 5² = 25 und (−5)² = 25."]);
+      d.push([pmList(R), "Du hast die Wurzel vergessen: Aus x² = R folgt x = √R oder x = −√R."]);
+      d.push([[R / 2, -R / 2], "Wurzel ziehen heißt nicht durch 2 teilen."]);
+      d.push([[], "x² ist hier positiv – die Gleichung hat also zwei Lösungen."]);
+    } else if (R < 0) {
+      const s = Math.sqrt(-R);
+      d.push([pmList(s), `Am Ende steht x² = ${num(R)}. Eine Quadratzahl kann nie negativ sein – die Gleichung hat keine Lösung.`]);
+      d.push([pmList(-R), `Am Ende steht x² = ${num(R)}. Eine Quadratzahl kann nie negativ sein – die Gleichung hat keine Lösung.`]);
+    } else {
+      d.push([[], "Aus x² = 0 folgt x = 0 – das ist genau eine Lösung."]);
+    }
+    return [...extra, ...d];
+  }
+  const solsOf = R => R > 0 ? pmList(Math.sqrt(R)) : R === 0 ? [0] : [];
+
+  /* ======================================================================
+     Teil 1 · Quadratische Gleichungen
+     ====================================================================== */
+
+
+  /* ---------- 0 Grundlagen: lineare Gleichungen, Terme ---------- */
+  function grundlagen() {
+    const r = Math.random();
+    if (r < .55) {   // lineare Gleichung
+    KIND = "Lineare Gleichung";
+      const x = rnd(-9, 9), form = pick(["A", "B", "C"]);
+      let q;
+      if (form === "A") { const a = nz(-9, 12), c = nz(-9, 9); if (a === c) return grundlagen(); const b = rnd(-15, 15), d = (a - c) * x + b; q = `${poly([[a, 1], [b, 0]])} = ${poly([[c, 1], [d, 0]])}`; }
+      else if (form === "B") { const k = rnd(2, 5), m = nz(-6, 6), c = nz(-5, 5), e = rnd(-10, 10); if (k === c) return grundlagen(); const d = k * (x + m) + e - c * x; q = `${k}(${lin(1, m)})${pm(e)} = ${poly([[c, 1], [d, 0]])}`; }
+      else { const k = rnd(2, 4), m = nz(-5, 5), j = rnd(2, 3), n = nz(-5, 5), b = rnd(-10, 10); const lhs = k * (x + m) + b, rhs0 = j * (x + n); q = `${k}(${lin(1, m)})${pm(b)} = ${j}(${lin(1, n)})${pm(lhs - rhs0)}`; }
+      return numTask(`Löse die Gleichung.
+${q}`, x, { pts: 5, easy: true, help: "Klammern auflösen, alle x auf eine Seite, alle Zahlen auf die andere Seite, dann durch die Zahl vor x teilen.",
+        tips: ["Löse zuerst die Klammern auf.", "Bringe alle x auf eine Seite und alle Zahlen auf die andere."], diag: [[-x, "Vorzeichen prüfen – mache die Probe durch Einsetzen."]] });
+    }
+    // Terme mit binomischen Formeln vereinfachen
+    KIND = "Terme mit binomischen Formeln vereinfachen";
+    const v = Math.random() < .5 ? "x" : "y", a = rnd(1, 9), b = rnd(1, 9), c = rnd(2, 5), kind = pick(["A", "B", "C", "D"]);
+    let q, f, T;
+    if (kind === "A") { q = `${c}(${a} + ${v}) ${MINUS} (${b} ${MINUS} ${v})^2`; f = t => c * (a + t) - (b - t) ** 2; T = [[-1, 2], [c + 2 * b, 1], [c * a - b * b, 0]]; }
+    else if (kind === "B") { q = `${a * 5} ${MINUS} ${c}(${v}^2 + ${b}) + (${v} ${MINUS} ${a})(${v} + ${a})`; f = t => 5 * a - c * (t * t + b) + (t - a) * (t + a); T = [[1 - c, 2], [5 * a - c * b - a * a, 0]]; }
+    else if (kind === "C") { q = `(${v} + ${a})(${b} + ${v}) ${MINUS} ${c}(${v} + 1)`; f = t => (t + a) * (b + t) - c * (t + 1); T = [[1, 2], [a + b - c, 1], [a * b - c, 0]]; }
+    else { q = `(${v} + ${a})^2 ${MINUS} (${v} ${MINUS} ${a})^2`; f = t => (t + a) ** 2 - (t - a) ** 2; T = [[4 * a, 1]]; }
+    const show = poly(T).replace(/x/g, v);
+    return exprTask(`Vereinfache durch Ausmultiplizieren und Anwenden der binomischen Formeln.
+${q}`, f, show, { v, pts: 10, help: "(a ± b)² = a² ± 2ab + b²; (a + b)(a − b) = a² − b². Steht ein Minus vor der Klammer, ändern sich alle Vorzeichen in der Klammer.",
+      tips: ["Löse jede Klammer einzeln auf – das Ergebnis einer binomischen Formel zuerst in Klammern schreiben.", "Ein Minus vor der Klammer ändert alle Vorzeichen in der Klammer."] });
+  }
+
+  /* ---------- 1 Rein quadratische Gleichungen ---------- */
+  function rein() {
+    const r = Math.random();
+    if (r < .17) {   // im Kopf
+    KIND = "x² = Zahl (im Kopf)";
+      const s = rnd(2, 20);
+      const q = Math.random() < .5 ? `x^2 = ${s * s}` : `x^2 ${MINUS} ${s * s} = 0`;
+      return listTask(`Löse die Gleichung im Kopf.\n${q}`, [s, -s], { pts: 5, easy: true, help: HELP_REIN, diag: reinDiag(s * s) });
+    }
+    if (r < .42) {   // a x² + b = c
+    KIND = "ax² + b = c";
+      const a = pick([2, 3, 4, 5, 6, 0.5, 0.4, 0.25, 1]), s = rnd(1, 12), b = nz(-40, 40), c = a * s * s + b;
+      const R = s * s, wrong = (c + b) / a;
+      return listTask(`Löse die Gleichung.\n${poly([[a, 2], [b, 0]])} = ${num(c)}`, [s, -s], { pts: 5, easy: true, help: HELP_REIN,
+        tips: [`Bringe zuerst ${num(Math.abs(b))} auf die rechte Seite (${b > 0 ? MINUS : "+"} ${num(Math.abs(b))}).`, a === 1 ? "Dann die Wurzel ziehen – zwei Lösungen!" : `Teile dann durch ${num(a)} und ziehe die Wurzel.`],
+        diag: reinDiag(R, [[solsOf(wrong), `Vorzeichen beim Umformen: Aus „${poly([[a, 2], [b, 0]])}“ wird ${num(b)} mit der Gegenrechnung ${b > 0 ? MINUS : "+"} ${num(Math.abs(b))} auf die andere Seite gebracht.`],
+          [solsOf(c / a - b), `Teile die ganze rechte Seite durch ${num(a)} – erst ${num(b)} auf die andere Seite bringen, dann teilen.`]]) });
+    }
+    if (r < .62) {   // x² auf beiden Seiten
+    KIND = "x² auf beiden Seiten";
+      const k = pick([1, 1, 2, 3, 4, 5]), d = pick([1, 2, 3, 4, 0.5, 1.5]), a = d + k, s = rnd(1, 10), b = nz(-30, 30), e = k * s * s + b;
+      const left = poly([[a, 2], [b, 0]]), right = Math.random() < .5 ? poly([[d, 2], [e, 0]]) : poly([[e, 0], [d, 2]]);
+      const wrong = (e - b) / (a + d);
+      return listTask(`Löse die Gleichung.\n${left} = ${right}`, [s, -s], { pts: 10, help: HELP_REIN,
+        tips: [`Bringe alle x² auf die linke Seite (${MINUS} ${num(d)}x²) und alle Zahlen auf die rechte Seite.`, `Es bleibt ${num(k)}x² = ${num(k * s * s)}.`],
+        diag: reinDiag(s * s, [[solsOf(wrong), `Beim Hinüberbringen ändert sich das Rechenzeichen: ${num(a)}x² ${MINUS} ${num(d)}x² = ${num(k)}x².`]]) });
+    }
+    if (r < .74) {   // eine oder keine Lösung
+    KIND = "Eine oder keine Lösung";
+      const zero = Math.random() < .4;
+      if (zero) {
+        const a = rnd(1, 3), b = nz(-20, 20);
+        return listTask(`Löse die Gleichung.\n${poly([[a, 2], [b, 0]])} = ${poly([[-a, 2], [b, 0]])}`, [0], { pts: 10, help: HELP_REIN,
+          tips: [`Addiere auf beiden Seiten ${a === 1 ? "" : a}x² und bringe die Zahlen auf eine Seite.`], diag: reinDiag(0) });
+      }
+      const a = pick([1, 2, 3, 0.5]), R = -pick([4, 9, 16, 25, 36, 49]), b = rnd(5, 40), c = a * R + b;
+      return listTask(`Löse die Gleichung.\n${poly([[a, 2], [b, 0]])} = ${num(c)}`, [], { pts: 10, help: HELP_REIN,
+        tips: ["Forme bis „x² = …“ um.", "Kann eine Quadratzahl negativ sein?"], diag: reinDiag(R) });
+    }
+    if (r < .84) {   // Brüche
+    KIND = "Mit Brüchen";
+      const u = rnd(1, 9), v = pick([2, 3, 4, 5, 6, 7, 8]); if (gcd(u, v) !== 1) return rein();
+      const A = pick([1, 1, 2, 3, 4]), B = pick([2, 3, 4, 5, 9, 25]);
+      let Cn = A * u * u, Cd = B * v * v; const g = gcd(Cn, Cd); Cn /= g; Cd /= g;
+      const lhs = A === 1 ? `x^2/${B}` : Math.random() < .5 ? `${A}x^2/${B}` : `(${A}/${B})x^2`;
+      const rhs = Cd === 1 ? String(Cn) : `${Cn}/${Cd}`, s = u / v;
+      const show = `${u}/${v}; ${MINUS}${u}/${v}`;
+      return listTask(`Löse die Gleichung. Gib die Lösungen als Bruch an.\n${lhs} = ${rhs}`, [s, -s], { pts: 10, tol: .006, show, help: HELP_REIN,
+        tips: [`Multipliziere beide Seiten mit ${B}${A !== 1 ? ` und teile durch ${A}` : ""}.`, `Wurzel aus einem Bruch: √(a/b) = √a / √b, z. B. √(9/25) = 3/5.`],
+        diag: reinDiag(s * s, [[pmList(s * s), "Wurzel ziehen nicht vergessen."]]) });
+    }
+    if (r < .93) {   // Lösungen nicht ganzzahlig
+    KIND = "Gerundete Lösungen";
+      let R; do R = rnd(2, 60); while (isSq(R));
+      const a = pick([1, 2, 3, 4]), b = nz(-25, 25), c = a * R + b, s = Math.sqrt(R);
+      return listTask(`Löse die Gleichung. Runde auf zwei Nachkommastellen.\n${poly([[a, 2], [b, 0]])} = ${num(c)}`, [s, -s], {
+        pts: 10, tol: .006, show: `√${R} ≈ ${a2(s)}; −√${R} ≈ ${MINUS}${a2(s)}`, help: HELP_REIN,
+        tips: ["Forme bis „x² = …“ um.", `Ziehe die Wurzel mit dem Taschenrechner. Du darfst auch exakt √${R} eingeben.`], diag: reinDiag(R) });
+    }
+    return reinSach();
+  }
+
+  // Textaufgabe wie im Buch (Wohnheim): n gleich große Quadrate + Restfläche = Gesamtfläche
+  function reinSach() {
+    KIND = "Textaufgabe (Quadrate)";
+    const ctx = pick([
+      { intro: (n, F, T) => `Im Studentenwohnheim erhalten ${n} quadratische Wohnungen gleicher Größe und der ${F} m² große Flur einen neuen Bodenbelag. Es werden insgesamt ${T} m² Laminat verlegt.`,
+        obj: "einer Wohnung", s: [4, 5, 6, 7, 8], n: [5, 6, 7, 8], F: [40, 60, 75, 90] },
+      { intro: (n, F, T) => `In einem Schulgarten werden ${n} quadratische Beete gleicher Größe angelegt. Zusammen mit den Wegen (${F} m²) ist der Garten ${T} m² groß.`,
+        obj: "eines Beetes", s: [2, 3, 4, 5], n: [4, 6, 8, 10], F: [24, 30, 45, 52] },
+      { intro: (n, F, T) => `Eine Terrasse besteht aus ${n} quadratischen Feldern gleicher Größe und einem ${F} m² großen Rand. Insgesamt werden ${T} m² Steinplatten verlegt.`,
+        obj: "eines Feldes", s: [2, 3, 4], n: [6, 8, 9, 12], F: [10, 14, 18, 22] }
+    ]);
+    const n = pick(ctx.n), s = pick(ctx.s), F = pick(ctx.F), T = n * s * s + F, A = s * s;
+    return { intro: `${ctx.intro(n, F, T)}\nDie Seitenlänge ${ctx.obj} wird mit x (in m) bezeichnet.`, parts: [
+      numTask(`Berechne den Flächeninhalt ${ctx.obj} in m².`, A, { typ: "Textaufgabe (Quadrate) · Flächeninhalt", pts: 5, help: `${n} · x² + ${F} = ${T}. Ziehe zuerst ${F} ab und teile dann durch ${n}.`,
+        tips: [`Stelle eine Gleichung auf: ${n} · x² + ${F} = ${T}.`], diag: [[T / n, `Ziehe zuerst die ${F} m² ab, bevor du durch ${n} teilst.`], [(T + F) / n, `Die ${F} m² werden abgezogen, nicht addiert.`], [T - F, `Teile noch durch die Anzahl ${n}.`]] }),
+      numTask(`Berechne die Seitenlänge ${ctx.obj} in m.`, s, { typ: "Textaufgabe (Quadrate) · Seitenlänge", pts: 5, help: "Seitenlänge = √(Flächeninhalt).",
+        diag: [[A / 2, "Seitenlänge = Wurzel aus dem Flächeninhalt, nicht die Hälfte."], [A / 4, "Seitenlänge = Wurzel aus dem Flächeninhalt. (Durch 4 teilen ergibt sich nur beim Umfang.)"], [-s, "Eine Länge kann nicht negativ sein."]],
+        deutung: `Die Gleichung x² = ${A} hat die Lösungen ${s} und ${MINUS}${s}. Weil eine Seitenlänge nicht negativ sein kann, ist nur x = ${s} m sinnvoll.` })
+    ] };
+  }
+
+  /* ---------- 2 Klammern auflösen, binomische Formeln ---------- */
+  function klammern() {
+    const r = Math.random();
+    if (r < .35) {   // ausmultiplizieren
+    KIND = "Ausmultiplizieren";
+      const a = pick([1, 1, 2, 3, 4, 5]), b = nz(-9, 9), kind = pick(["plus", "plus", "pm"]);
+      const ax = a === 1 ? "x" : `${a}x`;
+      if (kind === "pm") {
+        const B = Math.abs(b), f = x => a * a * x * x - B * B;
+        return exprTask(`Multipliziere aus und vereinfache.\n(${ax} + ${B})(${ax} ${MINUS} ${B})`, f, poly([[a * a, 2], [-B * B, 0]]), { pts: 5, easy: true,
+          help: "3. binomische Formel: (a + b)(a − b) = a² − b².", tips: ["3. binomische Formel: (a + b)(a − b) = a² − b²."],
+          diag: [[x => a * a * x * x + B * B, "Bei (a + b)(a − b) entsteht a² − b² – minus!"], [x => a * x * x - B * B, `(${ax})² = ${a * a}x² – auch die Zahl ${a} wird quadriert.`]] });
+      }
+      const f = x => (a * x + b) ** 2, sh = poly([[a * a, 2], [2 * a * b, 1], [b * b, 0]]);
+      return exprTask(`Multipliziere aus und vereinfache.\n(${ax} ${b > 0 ? "+" : MINUS} ${Math.abs(b)})^2`, f, sh, { pts: 5, easy: true,
+        help: "1./2. binomische Formel: (a ± b)² = a² ± 2ab + b².", tips: ["(a ± b)² = a² ± 2ab + b² – das Mittelglied 2ab nicht vergessen."],
+        diag: [[x => a * a * x * x + b * b, "Das Mittelglied fehlt: (a ± b)² = a² ± 2ab + b²."], [x => a * a * x * x - 2 * a * b * x + b * b, "Vorzeichen des Mittelglieds prüfen."],
+          [x => a * x * x + 2 * a * b * x + b * b, `(${ax})² = ${a * a}x² – auch die Zahl ${a} wird quadriert.`], [x => a * a * x * x + a * b * x + b * b, "Das Mittelglied ist 2 · a · b."]] });
+    }
+    const s = rnd(1, 9), tips = ["Löse zuerst die Klammern auf (binomische Formeln: (a ± b)² = a² ± 2ab + b², (a + b)(a − b) = a² − b²).", "Fasse zusammen: Die Glieder mit x heben sich weg, es bleibt eine rein quadratische Gleichung."];
+    KIND = "Klammern auflösen und lösen";
+    const form = pick(["F1", "F2", "F3", "F4"]);
+    let q, R = s * s, extra = [];
+    if (form === "F1") {   // (x − a)² = c − 2ax
+      const a = nz(-9, 9), c = s * s + a * a;
+      q = `(x ${a > 0 ? MINUS : "+"} ${Math.abs(a)})^2 = ${c} ${a > 0 ? MINUS : "+"} ${2 * Math.abs(a)}x`;
+      extra = [[solsOf(c), `(x ${a > 0 ? MINUS : "+"} ${Math.abs(a)})² = x² ${a > 0 ? MINUS : "+"} ${2 * Math.abs(a)}x + ${a * a} – das ${a * a} nicht vergessen.`],
+        [solsOf(c + a * a), `${a * a} muss auf die andere Seite: Gegenrechnung ${MINUS} ${a * a}.`]];
+    } else if (form === "F2") {   // (px + q)(px − q) = r
+      const p = pick([1, 2, 3]), b = rnd(1, 9), rr = p * p * s * s - b * b, px = p === 1 ? "x" : `${p}x`;
+      q = `(${px} + ${b})(${px} ${MINUS} ${b}) = ${num(rr)}`;
+      extra = [[solsOf((rr - b * b) / (p * p)), `(${px} + ${b})(${px} ${MINUS} ${b}) = ${p * p}x² ${MINUS} ${b * b} – minus ${b * b}.`], [solsOf((rr + b * b) / p), `(${px})² = ${p * p}x².`]];
+    } else if (form === "F3") {   // c·x(x + a) = d x² + c·a·x + e
+      const c = rnd(2, 5), d = rnd(1, c - 1), a = nz(-9, 9), e = (c - d) * s * s;
+      q = `${c}x(${lin(1, a)}) = ${poly([[d, 2], [c * a, 1], [e, 0]])}`;
+      extra = [[solsOf(e / (c + d)), `${c}x² ${MINUS} ${d === 1 ? "" : d}x² = ${c - d}x²`]];
+    } else {   // (x + a)² + (x − a)² = k
+      const a = rnd(1, 6), k = 2 * s * s + 2 * a * a;
+      q = `(x + ${a})^2 + (x ${MINUS} ${a})^2 = ${k}`;
+      extra = [[solsOf((k - 2 * a * a)), "Links steht zweimal x²: 2x² + … – am Ende noch durch 2 teilen."], [solsOf((k - a * a) / 2), `Beide Klammern liefern + ${a * a}: zusammen ${2 * a * a}.`]];
+    }
+    return listTask(`Forme um und löse die Gleichung.\n${q}`, [s, -s], { pts: 15, tips, help: HELP_REIN, diag: reinDiag(R, extra) });
+  }
+
+  /* ---------- 3 Ausklammern & Satz vom Nullprodukt ---------- */
+  function nullprodukt() {
+    const r = Math.random();
+    const help = "Klammere x aus: x · (…) = 0. Ein Produkt ist null, wenn ein Faktor null ist: x = 0 oder (…) = 0.";
+    const tips = ["Klammere x aus: x · (…) = 0.", "Satz vom Nullprodukt: x = 0 oder die Klammer = 0."];
+    if (r < .4) {
+      const b = nz(-25, 25);
+    KIND = "x² + bx = 0";
+      return listTask(`Klammere x aus. Löse dann mit dem Satz vom Nullprodukt.\n${poly([[1, 2], [b, 1]])} = 0`, [0, -b], { pts: 5, easy: true, help, tips,
+        diag: [[[-b], "x = 0 ist auch eine Lösung: x · (x + …) = 0 ist erfüllt, wenn x = 0 ist."], [[0, b], `Aus x ${b > 0 ? "+" : MINUS} ${Math.abs(b)} = 0 folgt x = ${num(-b)}.`], [[b], "Zwei Lösungen: x = 0 und die Lösung aus der Klammer."], [[], "Diese Gleichung hat zwei Lösungen."]] });
+    }
+    if (r < .7) {
+      const a = pick([2, 3, 4, 5]), sol = pick([nz(-8, 8), nz(-8, 8), pick([0.5, -0.5, 1.5, 2.5])]), b = -a * sol;
+    KIND = "ax² + bx = 0";
+      if (!Number.isInteger(b)) return nullprodukt();
+      const q = Math.random() < .5 ? `${poly([[a, 2], [b, 1]])} = 0` : `${a}x^2 = ${poly([[-b, 1]])}`;
+      return listTask(`Löse die Gleichung.\n${q}`, [0, sol], { pts: 10, help, tips: ["Bringe alles auf eine Seite, sodass rechts 0 steht.", ...tips],
+        diag: [[[sol], "Nicht durch x teilen – dabei geht die Lösung x = 0 verloren. Besser: x ausklammern."], [[0, -sol], "Vorzeichen prüfen."], [[0, -b], `Die Klammer lautet (${a}x ${b > 0 ? "+" : MINUS} ${Math.abs(b)}) – noch durch ${a} teilen.`]] });
+    }
+    const a = rnd(1, 6), kind = pick(["A", "B", "C"]);
+    KIND = "Mit Klammern (Nullprodukt)";
+    let q, sol;
+    if (kind === "A") { q = `(x + ${a})^2 ${MINUS} (x ${MINUS} ${a})^2 + (x + ${a})(x ${MINUS} ${a}) = ${MINUS}${a * a}`; sol = -4 * a; }
+    else if (kind === "B") { const b = nz(-12, 12); if (b === 2 * a) return nullprodukt(); q = `(x + ${a})^2 = ${poly([[a * a, 0], [b, 1]])}`; sol = b - 2 * a; }
+    else { const c = nz(-12, 12); q = `(x + ${a})(x ${MINUS} ${a}) = ${poly([[c, 1], [-a * a, 0]])}`; sol = c; }
+    return listTask(`Löse die Gleichung.\n${q}`, [0, sol], { pts: 15, help,
+      tips: ["Löse die Klammern mit den binomischen Formeln auf und fasse zusammen.", "Es bleibt eine Gleichung der Form x² + bx = 0 – x ausklammern."],
+      diag: [[[sol], "x = 0 ist auch eine Lösung."], [[0, -sol], "Vorzeichen prüfen: x + b = 0 ⇒ x = −b."]] });
+  }
+
+
+  /* ---------- Quadratische Ergänzung ---------- */
+  function ergaenzung() {
+    const r = Math.random();
+    const HELP_QE = "Quadratische Ergänzung: x² + bx = c. Addiere auf beiden Seiten (b/2)². Links steht dann (x + b/2)². Wurzel ziehen (±) und b/2 auf die andere Seite bringen.";
+    if (r < .3) {   // fehlende Zahl ergänzen
+    KIND = "Ergänzungszahl bestimmen";
+      const b = 2 * nz(-13, 13), c = rnd(-50, 60);
+      return numTask(`Ergänze quadratisch: Gib die Zahl an, die auf beiden Seiten addiert werden muss.
+${poly([[1, 2], [b, 1]])} + ■ = ${num(c)} + ■`, (b / 2) ** 2, { pts: 5, easy: true, help: HELP_QE,
+        tips: ["Die Ergänzung ist (b/2)², also das Quadrat der halben Zahl vor dem x."],
+        diag: [[b / 2, `Die halbe Zahl ${num(b / 2)} muss noch quadriert werden.`], [b * b, "Erst halbieren, dann quadrieren: (b/2)²."], [-((b / 2) ** 2), "Ein Quadrat ist nie negativ: (b/2)²."]] });
+    }
+    if (r < .5) {   // (x + d)² = k
+    KIND = "(x + d)² = k";
+      const d = nz(-9, 9), w = rnd(0, 9), k = w * w, sols = w === 0 ? [-d] : [w - d, -w - d];
+      return listTask(`Löse die Gleichung.
+(x ${d > 0 ? "+" : MINUS} ${Math.abs(d)})^2 = ${k}`, sols, { pts: 5, easy: true,
+        help: `Wurzel ziehen: x ${d > 0 ? "+" : MINUS} ${Math.abs(d)} = ±${w}, dann ${d > 0 ? MINUS : "+"} ${Math.abs(d)} auf beiden Seiten.`,
+        tips: ["Ziehe auf beiden Seiten die Wurzel – an das ± denken."],
+        diag: [[[w - d], "Es gibt zwei Lösungen: + und − vor der Wurzel."], [sols.map(x => -x), `Aus x ${d > 0 ? "+" : MINUS} ${Math.abs(d)} = … folgt: ${d > 0 ? "minus" : "plus"} ${Math.abs(d)} rechnen.`]] });
+    }
+    // x² + bx + c = d durch quadratische Ergänzung lösen
+    KIND = "Lösen durch quadratische Ergänzung";
+    const h = nz(-9, 9), x1 = h + rnd(1, 8), x2 = 2 * h - x1;     // symmetrisch um −b/2 = h
+    const b = -2 * h, c0 = x1 * x2, form = pick(["eq0", "rhs", "rhs2"]);
+    let eq;
+    if (form === "eq0") eq = `${poly([[1, 2], [b, 1], [c0, 0]])} = 0`;
+    else if (form === "rhs") eq = `${poly([[1, 2], [b, 1]])} = ${num(-c0)}`;
+    else { const e = rnd(-20, 20); eq = `${poly([[1, 2], [b, 1], [c0 + e, 0]])} = ${num(e)}`; }
+    return listTask(`Löse die Gleichung durch quadratische Ergänzung.
+${eq}`, [...new Set([x1, x2])], { pts: 15, help: HELP_QE,
+      tips: ["Bringe die Zahl ohne x auf die rechte Seite.", `Addiere auf beiden Seiten (${num(b)}/2)² = ${(b / 2) ** 2}.`, `Links steht dann (x ${b / 2 > 0 ? "+" : MINUS} ${Math.abs(b / 2)})².`],
+      diag: [[[-x1, -x2], "Vorzeichen prüfen: Aus x + d = ±w folgt x = −d ± w."], [[x1], "Beim Wurzelziehen entstehen zwei Lösungen (±)."]] });
+  }
+
+  /* ---------- 4 Lösungsformel (pq-Formel) ---------- */
+  const pqRoots = (p, q) => { const D = (p / 2) ** 2 - q; return D < -1e-9 ? [] : Math.abs(D) < 1e-9 ? [-p / 2] : [-p / 2 + Math.sqrt(D), -p / 2 - Math.sqrt(D)]; };
+  function pqDiag(p, q, sols, A = 1, B = p, C = q) {
+    const d = [];
+    if (sols.length === 2) d.push([[-sols[0], -sols[1]], "Vorzeichen von −p/2 prüfen: Bei p = " + num(p) + " ist −p/2 = " + num(-p / 2) + "."]);
+    if (sols.length) d.push([[sols[0]], "Die Lösungsformel liefert zwei Lösungen: einmal mit + und einmal mit − vor der Wurzel."]);
+    const w = pqRoots(p, -q);
+    if (w.length) d.push([w, `q mit Vorzeichen einsetzen: q = ${num(q)}, also (p/2)² − (${num(q)}).`]);
+    if (A !== 1) { const z = pqRoots(B, C); if (z.length) d.push([z, `Erst durch ${num(A)} teilen (Normalform), dann p und q ablesen.`]); }
+    if (!sols.length) d.push([[-p / 2], `Unter der Wurzel steht ${num((p / 2) ** 2 - q)} – eine negative Zahl. Dann gibt es keine Lösung.`]);
+    return d;
+  }
+  function pq() {
+    const r = Math.random();
+    if (r < .22) {   // p und q angeben, dann lösen
+    KIND = "p und q bestimmen";
+      const x1 = nz(-9, 9), x2 = rnd(-9, 9), p = -(x1 + x2), q = x1 * x2, eq = `${poly([[1, 2], [p, 1], [q, 0]])} = 0`;
+      return { intro: `Gegeben ist die Gleichung\n${eq}`, parts: [
+        numTask("Gib p an.", p, { pts: 2, easy: true, help: "p ist die Zahl vor dem x – mit Vorzeichen.", diag: [[-p, "Das Vorzeichen gehört dazu: p ist die Zahl vor dem x mit ihrem Rechenzeichen."], [q, "Das ist q (die Zahl ohne x)."]] }),
+        numTask("Gib q an.", q, { pts: 2, easy: true, help: "q ist die Zahl ohne x – mit Vorzeichen.", diag: [[-q, "Das Vorzeichen gehört dazu."], [p, "Das ist p (die Zahl vor dem x)."]] }),
+        listTask("Löse die Gleichung mit der Lösungsformel.", [...new Set([x1, x2])], { pts: 8, tips: [TIP_PQ, `Hier: x₁,₂ = ${num(-p / 2)} ± √(${num((p / 2) ** 2)} − (${num(q)}))`], help: HELP_PQ, diag: pqDiag(p, q, pqRoots(p, q)) })
+      ] };
+    }
+    if (r < .5) {   // Normalform
+    KIND = "Normalform lösen";
+      let p, q;
+      const kind = Math.random();
+      if (kind < .14) { p = 2 * nz(-6, 6); q = (p / 2) ** 2 + rnd(1, 20); }                  // keine Lösung
+      else if (kind < .24) { const x = nz(-8, 8); p = -2 * x; q = x * x; }                   // genau eine
+      else { const x1 = nz(-12, 12), x2 = nz(-12, 12); p = -(x1 + x2); q = x1 * x2; }
+      const sols = pqRoots(p, q), form = Math.random() < .35 && q !== 0;
+      const eq = form ? `${poly([[1, 2], [p, 1]])} = ${num(-q)}` : `${poly([[1, 2], [p, 1], [q, 0]])} = 0`;
+      return listTask(`Löse die Gleichung mit der Lösungsformel.\n${eq}`, sols.map(r4), { pts: 10, tips: form ? [`Bringe ${num(-q)} zuerst auf die linke Seite, sodass rechts 0 steht.`, TIP_PQ] : [TIP_PQ], help: HELP_PQ, diag: pqDiag(p, q, sols) });
+    }
+    if (r < .84) {   // erst Normalform herstellen, evtl. Terme auf beiden Seiten
+    KIND = "Normalform herstellen und lösen";
+      const A = pick([2, 3, 4, 5, -1, -2, 0.5, 0.25]), x1 = nz(-9, 9), x2 = rnd(-9, 9);
+      const B = -A * (x1 + x2), C = A * x1 * x2;
+      if (!Number.isInteger(B * 4) || !Number.isInteger(C * 4)) return pq();
+      let eq;
+      if (Math.random() < .45) eq = `${poly([[A, 2], [B, 1], [C, 0]])} = 0`;
+      else {   // auf beide Seiten verteilen
+        const R2 = pick([0, 1, 2, -1]), R1 = rnd(-8, 8), R0 = rnd(-20, 20);
+        const L = [[A + R2, 2], [B + R1, 1], [C + R0, 0]], Rt = [[R2, 2], [R1, 1], [R0, 0]];
+        if (L.every(([c]) => c === 0) || Rt.every(([c]) => c === 0)) eq = `${poly([[A, 2], [B, 1]])} = ${num(-C)}`;
+        else eq = `${poly(shuffle(L.filter(([c]) => c !== 0)))} = ${poly(shuffle(Rt.filter(([c]) => c !== 0)))}`;
+      }
+      const p = B / A, q = C / A, sols = pqRoots(p, q);
+      return listTask(`Bringe die Gleichung zuerst in die Normalform. Löse dann mit der Lösungsformel.\n${eq}`, sols.map(r4), { pts: 15,
+        tips: ["Bringe alles auf eine Seite, sodass auf der anderen 0 steht.", `Teile durch die Zahl vor x² – dann steht x² allein (Normalform x² + px + q = 0).`, TIP_PQ], help: HELP_PQ, diag: pqDiag(p, q, sols, A, B, C) });
+    }
+    // Lösungen nicht ganzzahlig
+    KIND = "Gerundete Lösungen (pq)";
+    const h = nz(-6, 6); let D; do D = rnd(2, 40); while (isSq(D));
+    const p = -2 * h, q = h * h - D, s = Math.sqrt(D);
+    return listTask(`Löse die Gleichung mit der Lösungsformel. Runde auf zwei Nachkommastellen.\n${poly([[1, 2], [p, 1], [q, 0]])} = 0`, [h + s, h - s], { pts: 15, tol: .011,
+      show: `${a2(h + s)}; ${a2(h - s)}  (exakt ${num(h)} ± √${D})`, tips: [TIP_PQ, `Unter der Wurzel steht ${D} – keine Quadratzahl. Tippe z. B. ${num(h)} + √${D} oder rechne mit dem Taschenrechner.`], help: HELP_PQ,
+      diag: pqDiag(p, q, [h + s, h - s]) });
+  }
+
+  /* ---------- 5 Bruchgleichungen ---------- */
+  const frac = (c, v = "") => (c < 0 ? MINUS : "") + (Math.abs(c) === 1 && v ? "" : Math.abs(c)) + v;   // Zähler, Minus vor den Bruch
+  const den = d => d === 0 ? "x" : d > 0 ? `x ${MINUS} ${d}` : `x + ${-d}`;      // Nenner x − d
+  function bruch() {
+    const kind = pick(["F1", "F1", "F2", "F3", "F4"]);
+    KIND = "Bruchgleichung";
+    let q, d, sols, tipMul;
+    for (let tries = 0; tries < 200; tries++) {
+      if (kind === "F1") {   // a/(x − d) = x − e
+        d = nz(-8, 8); const e = rnd(-8, 8), x1 = rnd(-10, 12), x2 = d + e - x1, a = d * e - x1 * x2;
+        if (a === 0 || x1 === x2 || Math.abs(a) > 40 || x1 === d || x2 === d) continue;
+        q = `${frac(a)}/(${den(d)}) = ${poly([[1, 1], [-e, 0]])}`; sols = [x1, x2]; break;
+      }
+      if (kind === "F2") {   // c x/(x − d) = e x
+        d = nz(-8, 8); const e = pick([1, 2, 3, 4]), x2 = nz(-8, 10), c = e * (x2 - d);
+        if (c === 0 || x2 === d || Math.abs(c) > 50) continue;
+        q = `${frac(c, "x")}/(${den(d)}) = ${e === 1 ? "" : e}x`; sols = [0, x2]; if (d === 0) continue; break;
+      }
+      if (kind === "F3") {   // (m x + n)/(x − d) = x + e
+        d = nz(-8, 8); const e = rnd(-6, 6), x1 = rnd(-8, 10), x2 = rnd(-8, 10), m = x1 + x2 + e - d, n = -d * e - x1 * x2;
+        if (m < 1 || m > 5 || n === 0 || x1 === x2 || x1 === d || x2 === d) continue;
+        q = `(${poly([[m, 1], [n, 0]])})/(${den(d)}) = ${poly([[1, 1], [e, 0]])}`; sols = [x1, x2]; break;
+      }
+      // F4: a/(x − d) + b x = c
+      d = nz(-6, 6); const b = pick([1, 2, 2, 3]), x1 = rnd(-6, 8), x2h = pick([rnd(-6, 8), rnd(-12, 16) / 2]);
+      const c = b * (x1 + x2h) - b * d, a = b * x1 * x2h - c * d;                 // b x² + (−bd − c) x + (a + cd) = 0
+      if (!Number.isInteger(c) || !Number.isInteger(a) || a === 0 || c === 0 || x1 === x2h || x1 === d || x2h === d || Math.abs(a) > 40) continue;
+      q = `${frac(a)}/(${den(d)}) + ${b === 1 ? "" : b}x = ${num(c)}`; sols = [x1, x2h]; break;
+    }
+    if (!q) return bruch();
+    tipMul = `Multipliziere beide Seiten mit dem Nenner (${den(d)}).`;
+    return { intro: `Gegeben ist die Bruchgleichung\n${q}`, parts: [
+      numTask("Gib die Zahl an, die nicht zur Definitionsmenge D gehört.", d, { pts: 3, easy: true, help: `Der Nenner ${den(d)} darf nicht null werden: ${den(d)} = 0 ⇒ x = ${num(d)}.`,
+        tips: ["Für welches x wird der Nenner null? Setze den Nenner gleich null."], diag: [[-d, `Setze den Nenner null: ${den(d)} = 0 ⇒ x = ${num(d)} (Vorzeichen!).`]],
+        deutung: `D = ℝ \\ {${num(d)}}. Für x = ${num(d)} wäre der Nenner null – durch null darf man nicht teilen.` }),
+      listTask("Löse die Bruchgleichung.", sols, { pts: 12, tol: 1e-6, show: showList(sols),
+        tips: [tipMul, "Klammern ausmultiplizieren, alles auf eine Seite bringen und zusammenfassen.", "Normalform herstellen und mit der Lösungsformel (oder durch Ausklammern) lösen. Prüfe, ob die Lösungen in D liegen."],
+        help: "Vorgehen: 1. Definitionsmenge. 2. Mit dem Nenner multiplizieren. 3. Ausmultiplizieren und umformen bis … = 0. 4. Mit der Lösungsformel oder Satz vom Nullprodukt lösen.",
+        diag: [[sols.map(x => -x), "Vorzeichen prüfen – setze deine Lösungen zur Probe in die Gleichung ein."], [[sols[1]], "Es gibt zwei Lösungen."], [[sols[0]], "Es gibt zwei Lösungen."]] })
+    ] };
+  }
+
+  /* ======================================================================
+     Teil 2 · Satz des Pythagoras
+     ====================================================================== */
+  const rot = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
+  const add = (p, q) => [p[0] + q[0], p[1] + q[1]];
+  const sub = (p, q) => [p[0] - q[0], p[1] - q[1]];
+  const mul = (k, p) => [k * p[0], k * p[1]];
+  const L = x => `${num(x)}`;
+  const LETTERS = [["a", "b", "c"], ["r", "s", "t"], ["u", "v", "w"], ["e", "f", "g"], ["k", "m", "n"]];
+
+  // rechtwinkliges Dreieck mit Katheten k1, k2 (in beliebiger Lage); labels: [Kathete1, Kathete2, Hypotenuse], hl: Index der gesuchten Seite
+  function triSpec(k1, k2, labels, hl, o = {}) {
+    const ang = o.ang ?? pick([0, 0, .5, 1.2, Math.PI / 2, 2.6, Math.PI, 3.8, 4.6, 5.6]), flip = o.flip ?? Math.random() < .5;
+    const ratio = Math.max(k1, k2) / Math.min(k1, k2), s1 = ratio > 4 ? (k1 > k2 ? 1 : 3.5 / ratio) : 1;   // extreme Seitenverhältnisse etwas abmildern
+    let C = [0, 0], A = [k1 * (k1 > k2 ? 1 : 1), 0], B = [0, k2 * (k2 > k1 ? 1 : 1)];
+    if (ratio > 4) { if (k1 > k2) B = [0, k1 / 4]; else A = [k2 / 4, 0]; }
+    void s1;
+    const tr = p => { let q = rot(p, ang); if (flip) q = [-q[0], q[1]]; return q; };
+    [C, A, B] = [C, A, B].map(tr);
+    const cl = i => i === hl ? "hl" : "";
+    return { polys: [{ pts: [C, A, B] }], right: [[C, A, B]],
+      segs: [{ a: C, b: A, label: labels[0], cls: cl(0) }, { a: C, b: B, label: labels[1], cls: cl(1) }, { a: A, b: B, label: labels[2], cls: cl(2) }] };
+  }
+  const unit = u => ` ${u}`;
+  const HELP_PYT = "Satz des Pythagoras: Kathete² + Kathete² = Hypotenuse². Die Hypotenuse liegt dem rechten Winkel gegenüber und ist die längste Seite.";
+
+  // zufällige Katheten (ganzzahlig oder mit einer Nachkommastelle)
+  const leg = (lo, hi, dec) => dec ? rnd(lo * 10, hi * 10) / 10 : rnd(lo, hi);
+  const TRIPLES = [[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25], [20, 21, 29], [6, 8, 10], [9, 12, 15], [12, 16, 20]];
+
+  /* ---------- 6 Flächen am rechtwinkligen Dreieck ---------- */
+  function flaechen() {
+    const r = Math.random();
+    if (r < .45) {   // Quadrate an den Seiten
+    KIND = "Fehlendes Quadrat an den Seiten";
+      let k1, k2; do { k1 = leg(1, 12, Math.random() < .5); k2 = leg(1, 12, Math.random() < .5); } while (Math.abs(k1 - k2) < .5);
+      const A1 = r4(k1 * k1), A2 = r4(k2 * k2), A3 = r4(A1 + A2), miss = pick([0, 1, 2, 2]);
+      const ang = pick([0, 0, .3, -0.3]);
+      let C = [0, 0], A = [k1, 0], B = [0, k2];
+      [C, A, B] = [C, A, B].map(p => rot(p, ang));
+      const sq = (P, Q, R) => {   // Quadrat auf PQ, weg von R
+        const v = sub(Q, P); let n = [-v[1], v[0]];
+        const m = add(P, mul(.5, v)); if ((R[0] - m[0]) * n[0] + (R[1] - m[1]) * n[1] > 0) n = mul(-1, n);
+        return [P, Q, add(Q, n), add(P, n)];
+      };
+      const S1 = sq(C, A, B), S2 = sq(C, B, A), S3 = sq(A, B, C);
+      const ctr = P => mul(.25, P.reduce(add, [0, 0]));
+      const lab = [A1, A2, A3].map((v, i) => i === miss ? "?" : num(v));
+      const fig = { polys: [{ pts: S1, cls: miss === 0 ? "qhl" : "q" }, { pts: S2, cls: miss === 1 ? "qhl" : "q" }, { pts: S3, cls: miss === 2 ? "qhl" : "q" }, { pts: [C, A, B] }],
+        segs: [S1, S2, S3].flatMap(P => P.map((p, i) => ({ a: p, b: P[(i + 1) % 4], cls: "thin" }))),
+        right: [[C, A, B]], texts: [S1, S2, S3].map((P, i) => ({ at: ctr(P), t: lab[i], cls: i === miss ? "hl" : "" })) };
+      const sol = miss === 2 ? A3 : miss === 0 ? A1 : A2, given = [A1, A2, A3].filter((_, i) => i !== miss);
+      return numTask("Berechne den fehlenden Flächeninhalt (Maße in cm²). Entscheide zuerst, ob es sich um das Hypotenusenquadrat oder um ein Kathetenquadrat handelt.", ans(sol), {
+        pts: 5, easy: true, figure: fig, help: "Hypotenusenquadrat = Summe der beiden Kathetenquadrate. Kathetenquadrat = Hypotenusenquadrat − anderes Kathetenquadrat.",
+        tips: ["Das größte Quadrat liegt an der Hypotenuse – gegenüber vom rechten Winkel."],
+        diag: [[miss === 2 ? Math.abs(given[0] - given[1]) : given[0] + given[1], miss === 2 ? "Gesucht ist das Hypotenusenquadrat (am längsten Seite, gegenüber vom rechten Winkel): addieren." : "Gesucht ist ein Kathetenquadrat: vom Hypotenusenquadrat subtrahieren."],
+          [Math.sqrt(sol), "Gefragt ist der Flächeninhalt des Quadrats, nicht die Seitenlänge – keine Wurzel ziehen."]] });
+    }
+    if (r < .7) {   // Flächeninhalt des Quadrats aus zwei Seitenlängen
+    KIND = "Quadrat über einer Seite";
+      let k1, k2; do { k1 = leg(2, 15, Math.random() < .5); k2 = leg(2, 15, Math.random() < .5); } while (Math.abs(k1 - k2) < .5);
+      const onHyp = Math.random() < .6;
+      let c = Math.hypot(k1, k2);
+      if (!onHyp) c = r1(c + rnd(1, 4) / 10 + 0.2);    // Hypotenuse gegeben → gesucht Quadrat über Kathete
+      const kk = onHyp ? null : r1(Math.sqrt(c * c - k1 * k1));
+      const k2b = onHyp ? k2 : kk;
+      const sol = onHyp ? r4(k1 * k1 + k2 * k2) : r4(c * c - k1 * k1);
+      const fig = triSpec(k1, k2b, onHyp ? [`${L(k1)} cm`, `${L(k2)} cm`, "?"] : [`${L(k1)} cm`, "?", `${L(c)} cm`], onHyp ? 2 : 1);
+      return numTask(`Berechne den Flächeninhalt des Quadrats über der rot markierten Seite (in cm²).`, ans(sol), { pts: 5, easy: true, figure: fig, help: HELP_PYT,
+        tips: ["Liegt die rote Seite gegenüber vom rechten Winkel (Hypotenuse) oder daneben (Kathete)?"],
+        diag: [[onHyp ? Math.abs(k1 * k1 - k2 * k2) : c * c + k1 * k1, onHyp ? "Die rote Seite ist die Hypotenuse: Kathetenquadrate addieren." : "Die rote Seite ist eine Kathete: c² − a² rechnen."], [Math.sqrt(sol), "Gefragt ist der Flächeninhalt, nicht die Seitenlänge."], [onHyp ? k1 + k2 : c - k1, "Die Seitenlängen müssen erst quadriert werden."]] });
+    }
+    // rechtwinklig prüfen
+    KIND = "Rechtwinklig prüfen";
+    const right = Math.random() < .5, T = pick(TRIPLES), f = pick([1, 1, 0.1, 0.5, 2, 0.2]);
+    let s = T.map(x => r4(x * f));
+    if (!right) { const i = rnd(0, 2), dlt = pick([1, -1]) * (f < 1 ? 0.1 * rnd(1, 3) : rnd(1, 2)); s[i] = r4(s[i] + dlt); }
+    const sorted = [...s].sort((a, b) => a - b), sumSq = r4(sorted[0] ** 2 + sorted[1] ** 2), cSq = r4(sorted[2] ** 2);
+    const u = f < 1 && Math.random() < .5 ? "m" : "cm";
+    return { intro: `Prüfe rechnerisch, ob das Dreieck mit den Seitenlängen ${shuffle(s).map(x => `${num(x)} ${u}`).join(", ")} rechtwinklig ist.`, parts: [
+      numTask(`Berechne die Summe der Quadrate der beiden kürzeren Seiten (in ${u}²).`, ans(sumSq), { typ: "Rechtwinklig prüfen · Summe a² + b²", pts: 5, help: "Die beiden kürzeren Seiten wären die Katheten: a² + b².",
+        diag: [[r4(sorted[0] + sorted[1]), "Erst quadrieren, dann addieren."], [r4(sorted[1] ** 2 + sorted[2] ** 2), "Nimm die beiden kürzeren Seiten – die längste wäre die Hypotenuse."]] }),
+      numTask(`Berechne das Quadrat der längsten Seite (in ${u}²).`, ans(cSq), { typ: "Rechtwinklig prüfen · c²", pts: 5, help: "Die längste Seite wäre die Hypotenuse: c².",
+        deutung: right ? `${num(sumSq)} = ${num(cSq)}: Es gilt a² + b² = c². Das Dreieck ist rechtwinklig.` : `${num(sumSq)} ≠ ${num(cSq)}: Der Satz des Pythagoras gilt nicht. Das Dreieck ist nicht rechtwinklig.` })
+    ] };
+  }
+
+  /* ---------- 7 Hypotenuse und Kathete berechnen ---------- */
+  function seiten() {
+    const r = Math.random(), dec = Math.random() < .5;
+    if (r < .38) {   // Hypotenuse
+    KIND = "Hypotenuse berechnen";
+      const k1 = leg(1, 14, dec), k2 = leg(1, 14, !dec), c = Math.hypot(k1, k2), Ls = pick(LETTERS);
+      const fig = triSpec(k1, k2, [`${L(k1)} cm`, `${L(k2)} cm`, Ls[2]], 2);
+      return lenTask(`Berechne die Länge der Hypotenuse ${Ls[2]}. Runde auf eine Nachkommastelle.`, c, { pts: 5, easy: true, figure: fig, help: HELP_PYT,
+        tips: [`${Ls[2]}² = ${num(k1)}² + ${num(k2)}²`, "Am Ende die Wurzel ziehen."],
+        diag: [[k1 + k2, "Erst quadrieren und addieren, dann die Wurzel ziehen – nicht die Längen addieren."], [k1 * k1 + k2 * k2, "Du hast die Wurzel vergessen."], [Math.sqrt(Math.abs(k1 * k1 - k2 * k2)), "Für die Hypotenuse werden die Quadrate addiert."]] });
+    }
+    if (r < .72) {   // Kathete
+    KIND = "Kathete berechnen";
+      let k1 = leg(1, 12, dec), c = r1(k1 + leg(1, 10, true)); const k2 = Math.sqrt(c * c - k1 * k1), Ls = pick(LETTERS);
+      const fig = triSpec(k1, k2, [`${L(k1)} cm`, Ls[0], `${L(c)} cm`], 1);
+      return lenTask(`Berechne die Länge der fehlenden Kathete ${Ls[0]}. Runde auf eine Nachkommastelle.`, k2, { pts: 10, figure: fig, help: HELP_PYT,
+        tips: ["Die Hypotenuse liegt dem rechten Winkel gegenüber. Welche gegebene Seite ist das?", `${Ls[0]}² = ${num(c)}² − ${num(k1)}²`],
+        diag: [[Math.hypot(c, k1), "Gesucht ist eine Kathete: Hypotenuse² − Kathete² (subtrahieren, nicht addieren)."], [c * c - k1 * k1, "Du hast die Wurzel vergessen."], [c - k1, "Erst quadrieren, dann subtrahieren, dann die Wurzel ziehen."]] });
+    }
+    if (r < .86) {   // Seite im Dreieck ABC ohne Skizze
+    KIND = "Dreieck ABC ohne Skizze";
+      const ang = pick(["α", "β", "γ"]), names = { α: ["a", "b", "c"], β: ["b", "a", "c"], γ: ["c", "a", "b"] }[ang];   // [Hypotenuse, Kathete, Kathete]
+      const findHyp = Math.random() < .5;
+      const k1 = leg(2, 12, dec), k2 = findHyp ? leg(2, 12, !dec) : null, c = findHyp ? Math.hypot(k1, k2) : r1(k1 + leg(1, 8, true));
+      const k2v = findHyp ? k2 : Math.sqrt(c * c - k1 * k1);
+      if (findHyp) return lenTask(`Im Dreieck ABC ist ${ang} = 90°. Es gilt ${names[1]} = ${num(k1)} cm und ${names[2]} = ${num(k2)} cm.\nBerechne die Länge der Seite ${names[0]}. Runde auf eine Nachkommastelle.`, c, { pts: 10, help: HELP_PYT,
+        tips: [`Die Seite gegenüber von ${ang} ist die Hypotenuse – das ist ${names[0]}.`, "Fertige eine Skizze an."], diag: [[Math.sqrt(Math.abs(k1 * k1 - k2 * k2)), `${names[0]} ist die Hypotenuse: Quadrate addieren.`], [k1 * k1 + k2 * k2, "Wurzel vergessen."]] });
+      return lenTask(`Im Dreieck ABC ist ${ang} = 90°. Es gilt ${names[0]} = ${num(c)} cm und ${names[1]} = ${num(k1)} cm.\nBerechne die Länge der Seite ${names[2]}. Runde auf eine Nachkommastelle.`, k2v, { pts: 10, help: HELP_PYT,
+        tips: [`Die Seite gegenüber von ${ang} ist die Hypotenuse – das ist ${names[0]}.`, `${names[2]}² = ${names[0]}² − ${names[1]}²`], diag: [[Math.hypot(c, k1), `${names[0]} ist die Hypotenuse – ${names[2]} ist eine Kathete: subtrahieren.`], [c * c - k1 * k1, "Wurzel vergessen."]] });
+    }
+    // Rechteck: Diagonale und Seite gegeben → Umfang
+    KIND = "Rechteck: Umfang aus Diagonale";
+    const s = leg(2, 10, dec), d = r1(s + leg(2, 8, true)), o = Math.sqrt(d * d - s * s);
+    const A = [0, 0], B = [o, 0], C = [o, s], D = [0, s];
+    const fig = { polys: [{ pts: [A, B, C, D] }], segs: [{ a: A, b: B }, { a: B, b: C, label: `${L(s)} cm` }, { a: C, b: D }, { a: D, b: A }, { a: A, b: C, label: `${L(d)} cm`, cls: "hl2", side: 1, at: .62 }], right: [[B, A, C]] };
+    return lenTask("Berechne den Umfang des Rechtecks. Runde auf eine Nachkommastelle.", 2 * (o + s), { pts: 15, figure: fig, alt: [2 * (r1(o) + s)],
+      tips: ["Die Diagonale teilt das Rechteck in zwei rechtwinklige Dreiecke. Berechne zuerst die fehlende Seite.", "U = 2 · (Länge + Breite)"], help: "Fehlende Seite = √(Diagonale² − Seite²), danach U = 2 · (a + b).",
+      diag: [[2 * (d + s), "Die Diagonale ist keine Seite des Rechtecks. Berechne erst die fehlende Seite mit dem Satz des Pythagoras."], [o, "Das ist erst die fehlende Seite. Gesucht ist der Umfang."], [o + s, "U = 2 · (a + b) – du hast nur die Hälfte."], [2 * (Math.hypot(d, s) + s), "Die Diagonale ist die Hypotenuse: d² − s² rechnen."]] });
+  }
+
+  /* ---------- 8 Pythagoras in ebenen Figuren ---------- */
+  function figuren() {
+    const r = Math.random(), U = "cm";
+    if (r < .26) {   // rechtwinkliges Trapez
+    KIND = "Rechtwinkliges Trapez";
+      const t = rnd(3, 12), dx = rnd(2, 9), u = t + dx, hgt = rnd(3, 10), x = Math.hypot(hgt, dx);
+      const A = [0, 0], B = [u, 0], C = [t, hgt], D = [0, hgt], F = [t, 0];
+      const askH = Math.random() < .3;
+      const fig = { polys: [{ pts: [A, B, C, D] }], segs: [{ a: A, b: B, label: `${u}` }, { a: B, b: C, label: askH ? `${a1(x)}` : "x", cls: askH ? "" : "hl" }, { a: C, b: D, label: `${t}` },
+        { a: D, b: A, label: askH ? "h" : `${hgt}`, cls: askH ? "hl" : "" }, { a: C, b: F, cls: "aux" }], right: [[A, B, D], [D, A, C], [F, B, C]] };
+      if (askH) { const xs = r1(x), hh = Math.sqrt(xs * xs - dx * dx);
+        fig.segs[1].label = num(xs);
+        return lenTask(`Berechne die Höhe h des Trapezes (Maße in ${U}). Runde auf eine Nachkommastelle.`, hh, { pts: 15, figure: fig, help: "Zerlege das Trapez in ein Rechteck und ein rechtwinkliges Dreieck. Im Dreieck ist die schräge Seite die Hypotenuse.",
+          tips: ["Die gestrichelte Linie zerlegt das Trapez in ein Rechteck und ein rechtwinkliges Dreieck.", `Untere Kathete des Dreiecks: ${u} − ${t} = ${dx}.`],
+          diag: [[Math.hypot(xs, dx), "Die schräge Seite ist die Hypotenuse – subtrahieren."], [Math.sqrt(Math.max(0, xs * xs - u * u)), `Die untere Kathete ist nur ${u} − ${t} = ${dx}.`]] }); }
+      return lenTask(`Berechne die Länge der Strecke x (Maße in ${U}). Runde auf eine Nachkommastelle.`, x, { pts: 10, figure: fig, help: "1. Figur zerlegen, sodass ein rechtwinkliges Dreieck entsteht. 2. Satz des Pythagoras im Dreieck anwenden.",
+        tips: ["Die gestrichelte Linie zerlegt das Trapez in ein Rechteck und ein rechtwinkliges Dreieck.", `Katheten des Dreiecks: ${hgt} und ${u} − ${t} = ${dx}.`],
+        diag: [[Math.hypot(hgt, u), `Die untere Kathete des Dreiecks ist nur ${u} − ${t} = ${dx}, nicht ${u}.`], [Math.hypot(hgt, t), `Die untere Kathete des Dreiecks ist ${u} − ${t} = ${dx}.`], [hgt * hgt + dx * dx, "Wurzel vergessen."]] });
+    }
+    if (r < .46) {   // gleichschenkliges Trapez
+    KIND = "Gleichschenkliges Trapez";
+      const t = rnd(2, 10), half = rnd(2, 7), u = t + 2 * half, hgt = rnd(3, 10), x = Math.hypot(hgt, half);
+      const A = [0, 0], B = [u, 0], C = [half + t, hgt], D = [half, hgt], F = [half, 0];
+      const fig = { polys: [{ pts: [A, B, C, D] }], segs: [{ a: A, b: B, label: `${u}` }, { a: B, b: C, label: "x", cls: "hl" }, { a: C, b: D, label: `${t}` }, { a: D, b: A, label: "x", cls: "hl" },
+        { a: D, b: F, cls: "aux", label: `${hgt}`, side: 1 }], right: [[F, B, D]] };
+      return lenTask(`Das Trapez ist gleichschenklig. Berechne die Länge der Strecke x (Maße in ${U}). Runde auf eine Nachkommastelle.`, x, { pts: 15, figure: fig,
+        help: `Die beiden Dreiecke links und rechts sind gleich: untere Kathete = (${u} − ${t}) : 2 = ${half}.`,
+        tips: ["Die Höhe zerlegt das Trapez. Links und rechts entstehen gleich große rechtwinklige Dreiecke.", `Untere Kathete: (${u} − ${t}) : 2`],
+        diag: [[Math.hypot(hgt, u - t), `Die Differenz ${u} − ${t} verteilt sich auf zwei Dreiecke: durch 2 teilen.`], [Math.hypot(hgt, u / 2), `Untere Kathete: (${u} − ${t}) : 2 = ${half}.`]] });
+    }
+    if (r < .66) {   // gleichschenkliges Dreieck: Höhe, ggf. Fläche
+    KIND = "Gleichschenkliges Dreieck";
+      const g = 2 * rnd(2, 8), sl = r1(g / 2 + leg(1, 8, true)), hh = Math.sqrt(sl * sl - (g / 2) ** 2);
+      const A = [0, 0], B = [g, 0], C = [g / 2, hh], F = [g / 2, 0];
+      const fig = { polys: [{ pts: [A, B, C] }], segs: [{ a: A, b: B, label: `${g}` }, { a: B, b: C, label: num(sl) }, { a: C, b: A, label: num(sl) }, { a: C, b: F, label: "h", cls: "hl", side: 1 }], right: [[F, B, C]] };
+      const hPart = lenTask(`Berechne die Höhe h des Dreiecks (Maße in ${U}). Runde auf eine Nachkommastelle.`, hh, { typ: "Gleichschenkliges Dreieck · Höhe", pts: 10, help: `Die Höhe halbiert die Grundseite: h² = ${num(sl)}² − ${num(g / 2)}².`,
+        tips: ["Die Höhe teilt das gleichschenklige Dreieck in zwei rechtwinklige Dreiecke.", `Untere Kathete = halbe Grundseite = ${num(g / 2)}.`],
+        diag: [[Math.sqrt(Math.max(0, sl * sl - g * g)), `Die Höhe halbiert die Grundseite: Kathete = ${num(g / 2)}.`], [Math.hypot(sl, g / 2), "Die schräge Seite ist die Hypotenuse – subtrahieren."]] });
+      if (Math.random() < .5) return { ...hPart, figure: fig };
+      return { intro: "Gegeben ist ein gleichschenkliges Dreieck (Maße in cm).", figure: fig, parts: [hPart,
+        lenTask("Berechne den Flächeninhalt des Dreiecks in cm². Runde auf eine Nachkommastelle.", g * hh / 2, { typ: "Gleichschenkliges Dreieck · Flächeninhalt", pts: 5, alt: [g * r1(hh) / 2], help: "A = Grundseite · Höhe : 2",
+          diag: [[g * hh, "Beim Dreieck: A = g · h : 2 – durch 2 teilen."]] })] };
+    }
+    if (r < .84) {   // zwei Schritte
+    KIND = "Zwei Schritte (y, dann x)";
+      const p = rnd(3, 9), q = rnd(2, 8), rr = rnd(2, 7);
+      const A = [0, 0], B = [p, 0], C = [p, q], y = Math.hypot(p, q);
+      const dir = mul(1 / y, [-q, p]), D = add(C, mul(rr, dir)), x = Math.hypot(y, rr);
+      const fig = { polys: [{ pts: [A, B, C, D] }], segs: [{ a: A, b: B, label: `${p}` }, { a: B, b: C, label: `${q}` }, { a: C, b: D, label: `${rr}` }, { a: D, b: A, label: "x", cls: "hl" },
+        { a: A, b: C, label: "y", cls: "hl2", side: -1 }], right: [[B, A, C], [C, A, D]] };
+      return { intro: `Berechne die Länge der Strecke x in zwei Schritten (Maße in ${U}).`, figure: fig, parts: [
+        lenTask("Berechne die Länge der Strecke y. Runde auf eine Nachkommastelle.", y, { pts: 5, help: `Unteres Dreieck: y² = ${p}² + ${q}².`, tips: ["Suche das rechtwinklige Dreieck, in dem y die Hypotenuse ist."], diag: [[p * p + q * q, "Wurzel vergessen."]] }),
+        lenTask("Berechne die Länge der Strecke x. Runde auf eine Nachkommastelle.", x, { pts: 10, alt: [Math.hypot(r1(y), rr)], help: `Oberes Dreieck: y ist jetzt eine Kathete: x² = y² + ${rr}².`, tips: ["Im zweiten Dreieck ist y eine Kathete."],
+          diag: [[Math.sqrt(Math.abs(y * y - rr * rr)), `x liegt gegenüber vom rechten Winkel – x ist die Hypotenuse: x² = y² + ${rr}².`], [Math.hypot(p, rr), "Nimm y (nicht die untere Seite) als Kathete."]] })
+      ] };
+    }
+    // rechtwinkliges Trapez: x, Umfang, Fläche
+    KIND = "Trapez: Seite, Umfang, Fläche";
+    const t = rnd(3, 10), dx = rnd(2, 8), u = t + dx, hgt = rnd(3, 9), x = Math.hypot(hgt, dx);
+    const A = [0, 0], B = [u, 0], C = [t, hgt], D = [0, hgt], F = [t, 0];
+    const fig = { polys: [{ pts: [A, B, C, D] }], segs: [{ a: A, b: B, label: `${u}` }, { a: B, b: C, label: "x", cls: "hl" }, { a: C, b: D, label: `${t}` }, { a: D, b: A, label: `${hgt}` }, { a: C, b: F, cls: "aux" }], right: [[A, B, D], [D, A, C]] };
+    return { intro: `Gegeben ist ein Trapez (Maße in ${U}).`, figure: fig, parts: [
+      lenTask("Berechne die Länge der Strecke x. Runde auf eine Nachkommastelle.", x, { pts: 5, tips: [`Rechtwinkliges Dreieck mit den Katheten ${hgt} und ${u} − ${t} = ${dx}.`], help: "Zerlege das Trapez in Rechteck und Dreieck.", diag: [[Math.hypot(hgt, u), `Untere Kathete: ${u} − ${t} = ${dx}.`]] }),
+      lenTask("Berechne den Umfang des Trapezes. Runde auf eine Nachkommastelle.", u + t + hgt + x, { pts: 5, alt: [u + t + hgt + r1(x)], help: "Umfang = Summe aller vier Seiten." }),
+      numTask("Berechne den Flächeninhalt des Trapezes in cm².", ans((u + t) / 2 * hgt), { pts: 5, help: "A = (a + c) : 2 · h  (oder Rechteck + Dreieck).", diag: [[(u + t) * hgt, "Durch 2 teilen: A = (a + c) : 2 · h."], [u * hgt, "Das Trapez ist kleiner als das Rechteck mit der langen Seite."]] })
+    ] };
+  }
+
+  /* ---------- 9 Pythagoras in Körpern ---------- */
+  const OB = [0.5, 0.35];   // Schrägbild: Tiefe
+  const P3 = ([x, y, z]) => [x + OB[0] * z, y + OB[1] * z];
+  function boxSpec(a, b, c, extra = []) {   // a Breite, b Tiefe, c Höhe
+    const V = { A: [0, 0, 0], B: [a, 0, 0], C: [a, 0, b], D: [0, 0, b], E: [0, c, 0], F: [a, c, 0], G: [a, c, b], H: [0, c, b] };
+    const v = k => P3([V[k][0], V[k][1], V[k][2]]);
+    const e = (p, q, cls, label, side) => ({ a: v(p), b: v(q), cls, label, side });
+    return { V: v, spec: { polys: [{ pts: ["A", "B", "F", "E"].map(v), cls: "none" }],
+      segs: [e("A", "B", "", null), e("B", "C", "", null), e("E", "F"), e("F", "G"), e("G", "H"), e("H", "E"), e("A", "E"), e("B", "F"), e("C", "G"),
+        e("A", "D", "hidden"), e("D", "C", "hidden"), e("D", "H", "hidden"), ...extra.map(x => e(...x))] } };
+  }
+  function koerper() {
+    const r = Math.random(), dec = Math.random() < .4;
+    if (r < .25) {   // Flächendiagonale
+    KIND = "Flächendiagonale";
+      const a = leg(2, 9, dec), b = leg(2, 9, false), c = leg(2, 9, !dec), face = pick(["vorne", "boden", "seite"]);
+      const { V, spec } = boxSpec(a, b, c);
+      const [p, q, s1, s2] = { vorne: ["A", "F", a, c], boden: ["A", "C", a, b], seite: ["B", "G", b, c] }[face];
+      spec.segs.push({ a: V(p), b: V(q), cls: face === "boden" ? "hl hidden" : "hl", label: "d", side: face === "seite" ? -1 : 1 });
+      spec.segs[0].label = num(a); spec.segs[1].label = num(b); spec.segs[8].label = num(c);
+      return lenTask("Berechne die Länge der Flächendiagonale d (Maße in cm). Runde auf eine Nachkommastelle.", Math.hypot(s1, s2), { pts: 5, easy: true, figure: spec,
+        tips: ["Skizziere die Fläche, auf der d liegt: ein Rechteck. d ist die Hypotenuse.", "Welche zwei Kanten begrenzen diese Fläche?"], help: "Flächendiagonale: d² = Länge² + Breite² der Fläche, auf der d liegt.",
+        diag: [[Math.hypot(a, b, c), "Das wäre die Raumdiagonale. d liegt nur auf einer Fläche."], ...[[a, b], [a, c], [b, c]].filter(([x, y]) => !close(Math.hypot(x, y), Math.hypot(s1, s2))).map(([x, y]) => [Math.hypot(x, y), "Nimm die beiden Kanten der Fläche, auf der d liegt."])] });
+    }
+    if (r < .6) {   // Raumdiagonale in zwei Schritten (Würfel oder Quader)
+    KIND = "Raumdiagonale";
+      const cube = Math.random() < .3, a = leg(2, 9, dec), b = cube ? a : leg(2, 9, false), c = cube ? a : leg(2, 9, !dec);
+      const { V, spec } = boxSpec(a, b, c, [["A", "C", "hl2 hidden", "y", -1], ["C", "E", "hl", "x", 1]]);
+      spec.segs[0].label = num(a); if (!cube) { spec.segs[1].label = num(b); spec.segs[8].label = num(c); }
+      const y = Math.hypot(a, b), x = Math.hypot(a, b, c);
+      return { intro: cube ? `Gegeben ist ein Würfel mit der Kantenlänge ${num(a)} cm. Berechne die Länge der Raumdiagonale x in zwei Schritten.` : "Gegeben ist ein Quader (Maße in cm). Berechne die Länge der Raumdiagonale x in zwei Schritten.", figure: spec, parts: [
+        lenTask("Berechne die Länge der Bodendiagonale y. Runde auf eine Nachkommastelle.", y, { pts: 5, tips: ["y liegt auf der Grundfläche – einem Rechteck. y ist die Hypotenuse."], help: `y² = ${num(a)}² + ${num(b)}²`, diag: [[a * a + b * b, "Wurzel vergessen."], [Math.hypot(a, c), "y liegt auf der Grundfläche (Boden), nicht auf der Vorderseite."]] }),
+        lenTask("Berechne die Länge der Raumdiagonale x. Runde auf eine Nachkommastelle.", x, { pts: 10, alt: [Math.hypot(r1(y), c)], tips: ["Rechtwinkliges Dreieck aus y, der Höhe und x. x ist die Hypotenuse.", TIP_ROUND],
+          help: `x² = y² + ${num(c)}²`, diag: [[Math.sqrt(Math.abs(y * y - c * c)), "x ist die Hypotenuse: y² + Höhe² rechnen."], [Math.hypot(a, c), "Nimm y und die Höhe als Katheten."]] })
+      ] };
+    }
+    if (r < .78) {   // Pyramide oder Kegel
+      if (Math.random() < .5) {   // quadratische Pyramide: Höhe der Seitenfläche
+      KIND = "Pyramide";
+        const g = 2 * rnd(2, 6), hh = rnd(3, 12), hs = Math.hypot(hh, g / 2);
+        const A = [0, 0, 0], B = [g, 0, 0], C = [g, 0, g], D = [0, 0, g], M = [g / 2, 0, g / 2], S = [g / 2, hh, g / 2], Mf = [g / 2, 0, 0];
+        const v = P3, e = (p, q, cls, label, side) => ({ a: v(p), b: v(q), cls, label, side });
+        const spec = { segs: [e(A, B, "", `${g}`), e(B, C), e(C, D, "hidden"), e(D, A, "hidden"), e(A, S), e(B, S), e(C, S), e(D, S, "hidden"), e(M, S, "aux", `${hh}`, -1), e(Mf, S, "hl", "x", 1), e(M, Mf, "hidden")], right: [[v(M), v(Mf), v(S)]] };
+        return lenTask("Die Pyramide hat eine quadratische Grundfläche. Berechne die Höhe x der Seitenfläche (Maße in cm). Runde auf eine Nachkommastelle.", hs, { pts: 15, figure: spec,
+          tips: ["Rechtwinkliges Dreieck aus der Körperhöhe, der halben Grundkante und x.", `Untere Kathete: ${g} : 2 = ${g / 2}.`], help: `x² = ${hh}² + ${g / 2}²`,
+          diag: [[Math.hypot(hh, g), `Von der Mitte bis zur Kante ist es nur die halbe Grundkante: ${g / 2}.`], [Math.sqrt(Math.abs(hh * hh - (g / 2) ** 2)), "x ist die Hypotenuse – addieren."]] });
+      }
+      const d = 2 * rnd(2, 12), hh = rnd(4, 24), s = Math.hypot(hh, d / 2);
+      KIND = "Kegel";
+      const rx = d / 2, ry = d / 8, M = [0, 0], S = [0, hh];
+      const spec = { ellipses: [{ c: M, rx, ry }], segs: [{ a: [-rx, 0], b: S }, { a: [rx, 0], b: S, cls: "hl", label: "s" }, { a: M, b: S, cls: "aux", label: `${hh}`, side: -1 }, { a: [-rx, -ry - 1.2], b: [rx, -ry - 1.2], cls: "thin", label: `${d}` }, { a: M, b: [rx, 0], cls: "thin" }],
+        right: [[M, [rx, 0], S]] };
+      return lenTask("Der Kegel hat den Durchmesser und die Höhe aus der Skizze. Berechne die Länge der Mantellinie s (Maße in cm). Runde auf eine Nachkommastelle.", s, { pts: 15, figure: spec,
+        tips: ["Rechtwinkliges Dreieck aus Höhe, Radius und s.", `Radius = Durchmesser : 2 = ${d / 2}.`], help: `s² = ${hh}² + ${d / 2}²`,
+        diag: [[Math.hypot(hh, d), `In das Dreieck gehört der Radius ${d / 2}, nicht der Durchmesser ${d}.`], [Math.sqrt(Math.abs(hh * hh - (d / 2) ** 2)), "s ist die Hypotenuse – addieren."]] });
+    }
+    if (r < .9) {   // passt der Stab in die Kiste?
+    KIND = "Passt der Stab in die Kiste?";
+      const a = rnd(15, 40), b = rnd(10, 35), c = rnd(4, 20), x = Math.hypot(a, b, c), y = Math.hypot(a, b);
+      const len = Math.random() < .5 ? Math.floor(x) - rnd(0, 2) : Math.ceil(x) + rnd(0, 2), fits = len <= x;
+      const obj = pick([["eine Stricknadel", "Die Stricknadel"], ["einen Holzstab", "Der Holzstab"], ["ein Lineal", "Das Lineal"]]);
+      const { spec } = boxSpec(a, b, c, [["A", "C", "hl2 hidden", "y", -1], ["C", "E", "hl", "x", 1]]);
+      spec.segs[0].label = `${a}`; spec.segs[1].label = `${b}`; spec.segs[8].label = `${c}`;
+      return { intro: `Jemand möchte ${obj[0]} mit ${len} cm Länge in eine quaderförmige Kiste legen (Maße in cm). Prüfe rechnerisch, ob sie hineinpasst, wenn man sie schräg von unten nach oben legt.`, figure: spec, parts: [
+        lenTask("Berechne die Länge der Bodendiagonale y. Runde auf eine Nachkommastelle.", y, { pts: 5, help: `y² = ${a}² + ${b}²`, diag: [[a * a + b * b, "Wurzel vergessen."]] }),
+        lenTask("Berechne die Länge der Raumdiagonale x. Runde auf eine Nachkommastelle.", x, { pts: 10, alt: [Math.hypot(r1(y), c)], help: `x² = y² + ${c}²`, tips: ["y und die Höhe sind die Katheten."],
+          deutung: `Die Raumdiagonale ist etwa ${a1(x)} cm lang. ${obj[1]} (${len} cm) ${fits ? "passt hinein" : "passt nicht hinein"}.` })
+      ] };
+    }
+    // Zylinder: Diagonale im Achsenschnitt
+    KIND = "Zylinder";
+    const d = rnd(3, 12), hh = rnd(5, 20), x = Math.hypot(d, hh), rx = d / 2, ry = d / 8;
+    const spec = { ellipses: [{ c: [0, 0], rx, ry }, { c: [0, hh], rx, ry }], segs: [{ a: [-rx, 0], b: [-rx, hh] }, { a: [rx, 0], b: [rx, hh], label: `${hh}` }, { a: [-rx, 0], b: [rx, hh], cls: "hl", label: "x", side: -1 }, { a: [-rx, -ry - 1], b: [rx, -ry - 1], cls: "thin", label: `${d}` }] };
+    return lenTask("Ein Stab wird schräg in ein zylinderförmiges Glas gestellt. Berechne die Länge der Strecke x (Maße in cm). Runde auf eine Nachkommastelle.", x, { pts: 10, figure: spec,
+      tips: ["Rechtwinkliges Dreieck aus Durchmesser, Höhe und x."], help: `x² = ${d}² + ${hh}²`, diag: [[Math.hypot(d / 2, hh), "Hier gehört der ganze Durchmesser ins Dreieck (von Rand zu Rand)."]] });
+  }
+
+  /* ---------- 10 Sachaufgaben zum Satz des Pythagoras ---------- */
+  function sachP() {
+    const kind = pick(["leiter", "bruecke", "rampe", "baum", "drachen", "seile", "giebel", "tv"]);
+    const tri = (k1, k2, labs, hl, ang = 0) => triSpec(k1, k2, labs, hl, { ang, flip: false });
+    if (kind === "leiter") {
+      KIND = "Leiter";
+      const Lg = pick([3, 3.5, 4, 4.5, 5, 6, 7]), ab = r1(Lg * (.18 + Math.random() * .12)), hh = Math.sqrt(Lg * Lg - ab * ab);
+      return lenTask(`Eine ${num(Lg)} m lange Leiter wird an eine Hauswand gelehnt. Der Sicherheitsabstand am Boden beträgt ${num(ab)} m.\nBerechne, wie hoch die Leiter reicht. Runde auf eine Nachkommastelle.`, hh, { pts: 10,
+        figure: tri(ab, hh, [`${num(ab)} m`, "h", `${num(Lg)} m`], 1, 0), tips: ["Wand, Boden und Leiter bilden ein rechtwinkliges Dreieck. Die Leiter ist die Hypotenuse."], help: `h² = ${num(Lg)}² − ${num(ab)}²`,
+        diag: [[Math.hypot(Lg, ab), "Die Leiter liegt gegenüber vom rechten Winkel – sie ist die Hypotenuse. Subtrahieren."], [Lg - ab, "Quadrieren, subtrahieren, Wurzel ziehen."]] });
+    }
+    if (kind === "bruecke") {
+      KIND = "Zugbrücke";
+      const hh = rnd(5, 12), b = rnd(4, 10), c = Math.hypot(hh, b);
+      return lenTask(`Im Mittelalter wurde der Zugang zu Burgen oft durch eine Zugbrücke gesichert. Die Kette ist an der Burgmauer in ${hh} m Höhe befestigt, die Brücke ist ${b} m lang.\nBerechne, wie lang die Kette mindestens sein muss. Runde auf eine Nachkommastelle.`, c, { pts: 10,
+        figure: tri(b, hh, [`${b} m`, `${hh} m`, "Kette"], 2, 0), help: `Kette² = ${hh}² + ${b}²`, tips: ["Mauer und Brücke bilden die Katheten."], diag: [[hh + b, "Erst quadrieren, dann addieren, dann die Wurzel ziehen."], [hh * hh + b * b, "Wurzel vergessen."]] });
+    }
+    if (kind === "rampe") {
+      KIND = "Rampe";
+      const hh = pick([1.2, 1.5, 1.8, 2, 2.4]), d = pick([1.6, 2, 2.5, 3, 3.2]), c = Math.hypot(hh, d);
+      return lenTask(`Zu einem ${num(hh)} m hohen Podest eines Spielturms führt eine Kletterrampe. Das untere Ende der Rampe ist ${num(d)} m vom Turm entfernt.\nBerechne die Länge der Rampe. Runde auf eine Nachkommastelle.`, c, { pts: 10,
+        figure: tri(d, hh, [`${num(d)} m`, `${num(hh)} m`, "Rampe"], 2, 0), help: `Rampe² = ${num(hh)}² + ${num(d)}²`, tips: ["Fertige eine Skizze an: Turm und Boden stehen senkrecht aufeinander."], diag: [[hh + d, "Erst quadrieren und addieren, dann Wurzel ziehen."]] });
+    }
+    if (kind === "baum") {
+      KIND = "Abgeknickter Baum";
+      const hh = pick([3, 4, 5, 6, 7, 8]), d = pick([6, 8, 9, 10, 12, 16]), top = Math.hypot(hh, d);
+      return { intro: `Bei einem Sturm ist ein Baum in ${hh} m Höhe abgeknickt. Seine Spitze berührt den Boden in ${d} m Entfernung vom Stamm.`, figure: tri(d, hh, [`${d} m`, `${hh} m`, "?"], 2, 0), parts: [
+        lenTask("Berechne die Länge des abgeknickten Stücks. Runde auf eine Nachkommastelle.", top, { pts: 10, tips: ["Stamm, Boden und abgeknicktes Stück bilden ein rechtwinkliges Dreieck."], help: `Stück² = ${hh}² + ${d}²`, diag: [[hh + d, "Quadrieren, addieren, Wurzel ziehen."]] }),
+        lenTask("Berechne, wie hoch der Baum vor dem Sturm war. Runde auf eine Nachkommastelle.", hh + top, { pts: 5, alt: [hh + r1(top)], help: "Stamm bis zum Knick + abgeknicktes Stück.",
+          diag: [[top, `Der Baum bestand aus dem Stück bis zum Knick (${hh} m) und dem abgeknickten Stück.`]], deutung: `Der Baum war vorher etwa ${a1(hh + top)} m hoch: ${hh} m bis zum Knick plus etwa ${a1(top)} m abgeknicktes Stück.` })
+      ] };
+    }
+    if (kind === "drachen") {
+      KIND = "Drachen";
+      const s = pick([30, 40, 50, 60, 75, 80]), d = r1(s * (.4 + Math.random() * .3)), hand = pick([1.2, 1.5, 1.6]), hh = Math.sqrt(s * s - d * d);
+      return { intro: `Lena lässt einen Drachen steigen. Die Schnur ist ${s} m lang und straff gespannt. Ein Freund steht genau unter dem Drachen, ${num(d)} m von Lena entfernt. Lena hält die Schnur in ${num(hand)} m Höhe.`,
+        figure: tri(d, hh, [`${num(d)} m`, "h", `${s} m`], 1, 0), parts: [
+        lenTask("Berechne, wie hoch der Drachen über Lenas Hand fliegt. Runde auf eine Nachkommastelle.", hh, { pts: 10, help: `h² = ${s}² − ${num(d)}²`, tips: ["Die Schnur ist die Hypotenuse."], diag: [[Math.hypot(s, d), "Die Schnur ist die Hypotenuse – subtrahieren."]] }),
+        lenTask("Berechne die Höhe des Drachens über dem Boden. Runde auf eine Nachkommastelle.", hh + hand, { pts: 5, alt: [r1(hh) + hand], help: `Zur Höhe über der Hand kommen noch ${num(hand)} m dazu.`,
+          diag: [[hh, `Lenas Hand ist ${num(hand)} m über dem Boden – diese Höhe kommt noch dazu.`]], deutung: `Der Drachen fliegt etwa ${a1(hh + hand)} m über dem Boden.` })
+      ] };
+    }
+    if (kind === "seile") {
+      KIND = "Stahlseile";
+      const n = pick([12, 16, 20, 24]), hh = rnd(30, 50), d = rnd(25, 40), one = Math.hypot(hh, d);
+      return { intro: `Eine Fußgängerbrücke in Kreisform wird von ${n} Stahlseilen gehalten. Jedes Seil führt von der Spitze eines Mastes (${hh} m über der Fahrbahn) zur Fahrbahn, ${d} m vom Mast entfernt.`,
+        figure: tri(d, hh, [`${d} m`, `${hh} m`, "Seil"], 2, 0), parts: [
+        lenTask("Berechne die Länge eines Seils. Runde auf eine Nachkommastelle.", one, { pts: 10, help: `Seil² = ${hh}² + ${d}²`, diag: [[hh * hh + d * d, "Wurzel vergessen."]] }),
+        lenTask("Berechne die Gesamtlänge aller Seile. Runde auf eine Nachkommastelle.", n * one, { pts: 5, alt: [n * r1(one)], help: `Gesamtlänge = ${n} · Länge eines Seils.`, diag: [[one, `Es sind ${n} Seile.`]] })
+      ] };
+    }
+    if (kind === "giebel") {
+      KIND = "Giebel streichen";
+      const w = 2 * rnd(4, 7), wall = pick([3, 3.5, 4, 4.5]), sl = r1(w / 2 + pick([0.5, 0.7, 1, 1.2, 1.5])), roof = Math.sqrt(sl * sl - (w / 2) ** 2);
+      const area = w * wall + w * roof / 2, cover = 60, price = 65, buckets = Math.ceil(area / cover);
+      const A = [0, 0], B = [w, 0], C = [w, wall], D = [0, wall], T = [w / 2, wall + roof], F = [w / 2, wall];
+      const fig = { polys: [{ pts: [A, B, C, T, D] }], segs: [{ a: A, b: B, label: `${w} m` }, { a: B, b: C, label: `${num(wall)} m` }, { a: C, b: T, label: `${num(sl)} m` }, { a: T, b: D, label: `${num(sl)} m` }, { a: D, b: A }, { a: D, b: C, cls: "aux" }, { a: F, b: T, cls: "aux hl", label: "h", side: 1 }], right: [[F, C, T]] };
+      return { intro: `Die Giebelseite eines Hauses soll neu gestrichen werden. Ein Eimer Fassadenfarbe kostet ${price},00 € und reicht für ${cover} m². Fensterflächen werden nicht abgezogen.`, figure: fig, parts: [
+        lenTask("Berechne die Höhe h des Dachdreiecks. Runde auf eine Nachkommastelle.", roof, { pts: 10, help: `h² = ${num(sl)}² − ${w / 2}²`, tips: ["Die Höhe halbiert die Breite des Hauses."], diag: [[Math.sqrt(Math.max(0, sl * sl - w * w)), `Halbe Breite: ${w} : 2 = ${w / 2}.`]] }),
+        lenTask("Berechne den Flächeninhalt der Giebelwand in m². Runde auf eine Nachkommastelle.", area, { pts: 10, alt: [w * wall + w * r1(roof) / 2], help: "Rechteck + Dreieck: Breite · Wandhöhe + Breite · h : 2.",
+          diag: [[w * wall + w * roof, "Das Dreieck: A = g · h : 2."], [w * wall, "Das Dachdreieck gehört auch zur Giebelwand."]] }),
+        numTask("Berechne die Kosten für die Farbe in €.", buckets * price, { pts: 5, help: `Anzahl Eimer: ${a1(area)} : ${cover} – aufrunden, denn man kann nur ganze Eimer kaufen.`,
+          diag: [[r4(area / cover * price), "Man kann nur ganze Eimer kaufen – die Anzahl aufrunden."], [Math.floor(area / cover) * price, "Abgerundet reicht die Farbe nicht – aufrunden."]],
+          deutung: `Man braucht ${buckets} Eimer (${a1(area)} m² : ${cover} m² ≈ ${a2(area / cover)}, aufgerundet). Die Farbe kostet ${buckets * price},00 €.` })
+      ] };
+    }
+    // Fernseher
+    KIND = "Bildschirmdiagonale";
+    const T = pick([[16, 9], [16, 9], [4, 3]]), k = pick([5, 6, 7, 8]), bw = T[0] * k, bh = T[1] * k, dcm = Math.hypot(bw, bh);
+    const A = [0, 0], B = [bw, 0], C = [bw, bh], D = [0, bh];
+    const fig = { polys: [{ pts: [A, B, C, D] }], segs: [{ a: A, b: B, label: `${bw} cm` }, { a: B, b: C, label: `${bh} cm` }, { a: C, b: D }, { a: D, b: A }, { a: A, b: C, cls: "hl", label: "d", side: 1, at: .62 }], right: [[B, A, C]] };
+    return { intro: `Ein Fernsehbildschirm ist ${bw} cm breit und ${bh} cm hoch. Die Größe von Bildschirmen wird über die Diagonale in Zoll angegeben (1 Zoll = 2,54 cm).`, figure: fig, parts: [
+      lenTask("Berechne die Länge der Bildschirmdiagonale d in cm. Runde auf eine Nachkommastelle.", dcm, { pts: 10, help: `d² = ${bw}² + ${bh}²`, diag: [[bw + bh, "Quadrieren, addieren, Wurzel ziehen."]] }),
+      lenTask("Gib die Bildschirmdiagonale in Zoll an. Runde auf eine Nachkommastelle.", dcm / 2.54, { pts: 5, alt: [r1(dcm) / 2.54], help: "Zoll = cm : 2,54.",
+        diag: [[dcm * 2.54, "Von cm in Zoll wird durch 2,54 geteilt."]], deutung: `Der Bildschirm hat eine Diagonale von etwa ${a1(dcm / 2.54)} Zoll.` })
+    ] };
+  }
+
+  const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
+  // Aufgabentyp (für die Auswertung im Lehrerbereich): KIND wird im jeweiligen Zweig gesetzt
+  const firstLine = q => String(q).split("\n")[0].replace(/[−+-]?\d+([.,]\d+)?/g, "#").replace(/\. Runde auf.*$/, "").replace(/\.$/, "").slice(0, 70);
+  const tag = (fn, topic) => () => {
+    KIND = null;
+    const t = fn();
+    if (t.parts) return { ...t, topic, parts: t.parts.map(p => ({ topic, ...p, typ: p.typ || (KIND ? `${KIND} · ${firstLine(p.q)}` : undefined) })) };
+    return { topic, ...t, typ: t.typ || KIND || undefined };
+  };
+  return {
+    ka2kl9: {
+      title: "Kl. 9 · KA 2 Training",
+      description: "Quadratische Gleichungen und Satz des Pythagoras – 11 Themen + Zusatzthema, eine gemeinsame Rangliste",
+      topics: [
+        { id: "t0", title: "Grundlagen: lineare Gleichungen, Terme", description: "lineare Gleichungen lösen, Terme mit binomischen Formeln vereinfachen", make: tag(grundlagen, "Grundlagen") },
+        { id: "t1", title: "Rein quadratische Gleichungen", description: "x² = …, Umformen, eine oder keine Lösung, Brüche, Textaufgaben", make: tag(rein, "Rein quadratische Gleichungen") },
+        { id: "t3", title: "Ausklammern & Satz vom Nullprodukt", description: "Gleichungen der Form x² + bx = 0", make: tag(nullprodukt, "Satz vom Nullprodukt") },
+        { id: "t4", title: "Quadratische Ergänzung", description: "quadratisch ergänzen, (x + d)² = k lösen, Gleichungen durch Ergänzung lösen", make: tag(ergaenzung, "Quadratische Ergänzung") },
+        { id: "t5", title: "Lösungsformel (pq-Formel)", description: "p und q bestimmen, Normalform herstellen, Anzahl der Lösungen", make: tag(pq, "Lösungsformel") },
+        { id: "t6", title: "Bruchgleichungen", description: "Definitionsmenge und Lösungen bestimmen", make: tag(bruch, "Bruchgleichungen") },
+        { id: "t7", title: "Pythagoras: Flächen & rechtwinklig prüfen", description: "Hypotenusen- und Kathetenquadrat, Kehrsatz", make: tag(flaechen, "Pythagoras: Flächen") },
+        { id: "t8", title: "Hypotenuse und Kathete berechnen", description: "fehlende Seite im rechtwinkligen Dreieck, Rechteck", make: tag(seiten, "Seitenlängen berechnen") },
+        { id: "t9", title: "Pythagoras in ebenen Figuren", description: "Trapez, gleichschenkliges Dreieck, zwei Schritte", make: tag(figuren, "Ebene Figuren") },
+        { id: "t10", title: "Pythagoras in Körpern", description: "Flächen- und Raumdiagonale, Pyramide, Kegel, Zylinder", make: tag(koerper, "Körper") },
+        { id: "t11", title: "Sachaufgaben zum Pythagoras", description: "Leiter, Zugbrücke, Baum, Drachen, Giebel, Bildschirm …", make: tag(sachP, "Sachaufgaben Pythagoras") },
+        { id: "t2", title: "Zusatz: Klammern auflösen & binomische Formeln", description: "zusätzliches Üben – ausmultiplizieren, umformen und lösen", make: tag(klammern, "Klammern & binomische Formeln") }
+      ]
+    }
+  };
+})();
+Object.assign(GENERATORS, KL9KA2);
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = id => document.getElementById(id);
@@ -1034,7 +1879,10 @@ const setTitle = t => { $("title").textContent = t; document.title = t; };
 
 /* Zahlen vergleichen: Komma/Punkt, Brüche, mehrere Lösungen mit ; */
 function parseNum(s) {
-  s = String(s).trim().replace(/\s/g, "").replace(/,/g, ".");
+  s = String(s).trim().replace(/\s/g, "").replace(/,/g, ".").replace(/[−–]/g, "-")
+    .replace(/^[A-Za-z][A-Za-z_₀-₉0-9]*(?:\([^)]*\))?[=≈]/, "").replace(/^≈/, "")   // „x = 5“, „c ≈ 4,3“
+    .replace(/(?:[a-zäöü€]+\.?)[²³]?$/i, "");                                          // Einheit am Ende: cm, m², €, Zoll
+  s = s.replace(/^\+/, "");
   const f = s.match(/^([-+]?\d+(?:\.\d+)?)\/([-+]?\d+(?:\.\d+)?)$/);
   if (f) return Number(f[1]) / Number(f[2]);
   if (!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) return NaN;
@@ -1337,11 +2185,17 @@ function parseMath(src, vars) {
   return f;
 }
 const numberOf = src => { const v = parseMath(src, [])(0); if (!Number.isFinite(v)) throw new Error("Das ergibt keine gültige Zahl."); return v; };
+const NO_SOLUTION = /^\s*(L\s*=\s*)?(keine?(\s+lösung(en)?)?|\{\s*\}|∅|nicht\s+lösbar)\s*\.?\s*$/i;
 function parseNumList(src) {
-  const s = String(src ?? "").replace(/[−–]/g, "-").replace(/\b[a-z][₁₂123]?\s*=/gi, "");
+  if (NO_SOLUTION.test(String(src ?? ""))) return [];   // „keine Lösung“
+  const s = String(src ?? "").replace(/[−–]/g, "-").replace(/\b[a-z][₁₂123,]*\s*=/gi, "").replace(/^\s*L\s*=\s*\{(.*)\}\s*$/i, "$1");
   const parts = s.split(/;|\bund\b|\boder\b|\|/i).map(t => t.trim()).filter(Boolean);
   if (!parts.length) throw new Error("Bitte etwas eingeben.");
-  return parts.map(numberOf);
+  return parts.flatMap(t => {
+    const m = t.match(/^(\+-|±)\s*(.+)$/);                // ±4 → 4 und −4
+    if (!m) return [numberOf(t)];
+    const v = numberOf(m[2]); return v === 0 ? [0] : [v, -v];
+  });
 }
 function parseTuple(src, n = 3) {
   let s = String(src ?? "").trim().replace(/[−–]/g, "-").replace(/[{}]/g, "");
@@ -1378,7 +2232,9 @@ function inputGuide() {
     ["Bruch im Term", "3/x^2   1/(2x)", "Achtung: 1/2x bedeutet ½ · x"],
     ["Wurzel", "√x   3√x   √(x + 1)", "oder sqrt(x)"],
     ["Gleichung", "y = −2x + 5", "auch y = −2(x − 1) + 3 wird erkannt"],
-    ["Mehrere Lösungen", "−3; 3", "mit Semikolon trennen, Reihenfolge egal"],
+    ["Mehrere Lösungen", "−3; 3   ±3", "mit Semikolon trennen, Reihenfolge egal"],
+    ["Keine Lösung", "keine", "wenn die Gleichung nicht lösbar ist"],
+    ["Länge, Fläche", "7,4   7,4 cm", "Einheit darf fehlen"],
     ["Punkt, Vektor", "(1 | −2 | 3)", "oder 1; −2; 3"]
   ];
   return h("div", { class: "guide-body" },
@@ -1391,7 +2247,7 @@ const INPUT_HINT = {
   num: "Zahl eingeben – Komma (0,5) oder Bruch (3/4).",
   expr: "Term eingeben – Hochzahl mit ^ (x^3), Wurzel √x, Bruch 3/x^2. Malpunkt darf fehlen: 3x.",
   eq: "Gleichung eingeben, z. B. y = −2x + 5.",
-  list: "Mehrere Lösungen mit Semikolon trennen: −3; 3 (Reihenfolge egal).",
+  list: "Mehrere Lösungen mit Semikolon trennen: −3; 3 (Reihenfolge egal) – oder ±3. Gibt es keine Lösung: keine",
   tuple: "Koordinaten mit | trennen: (1 | −2 | 3)."
 };
 
@@ -1496,6 +2352,62 @@ function quaderSvg() {
   return svg;
 }
 
+/* kurzer, für Firebase gültiger Schlüssel für einen Aufgabentyp */
+function statKey(str) {
+  let h1 = 5381, h2 = 52711;
+  for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = (h1 * 33) ^ ch; h2 = (h2 * 31) ^ ch; }
+  return "k" + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
+}
+
+/* Skizze aus einer Beschreibung (Koordinaten in „Mathe-Richtung“, y nach oben; wird automatisch skaliert):
+   polys [{pts, cls}], segs [{a, b, label, cls: hl|hl2|hidden|aux, side, at}], right [[Ecke, Nachbar1, Nachbar2]],
+   ellipses [{c, rx, ry, cls}], texts [{at, t, cls}], note (false = ohne Hinweis) */
+function sketchSvg(spec) {
+  const NS = "http://www.w3.org/2000/svg";
+  const S = (tag, attrs, txt) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (txt != null) e.textContent = txt; return e; };
+  const all = [];
+  (spec.polys || []).forEach(p => all.push(...p.pts));
+  (spec.segs || []).forEach(g => all.push(g.a, g.b));
+  (spec.ellipses || []).forEach(e => all.push([e.c[0] - e.rx, e.c[1] - e.ry], [e.c[0] + e.rx, e.c[1] + e.ry]));
+  (spec.texts || []).forEach(t => all.push(t.at));
+  const xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const pad = 38, bw = Math.max(x1 - x0, 1e-6), bh = Math.max(y1 - y0, 1e-6);
+  const k = Math.min((340 - 2 * pad) / bw, (250 - 2 * pad) / bh);
+  const W = Math.round(bw * k + 2 * pad), H = Math.round(bh * k + 2 * pad);
+  const X = x => pad + (x - x0) * k, Y = y => pad + (y1 - y) * k;
+  const svg = S("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: "plot sketch" });
+  const boxes = [];
+  const label = (x, y, t, cls) => { boxes.push([x, y, String(t).length * 8.2]); svg.append(S("text", { x, y, "text-anchor": "middle", class: "slabel " + (cls || "") }, t)); };
+  const cx = xs.reduce((a, b) => a + b, 0) / xs.length, cy = ys.reduce((a, b) => a + b, 0) / ys.length;
+  (spec.polys || []).forEach(p => svg.append(S("polygon", { points: p.pts.map(q => `${X(q[0])},${Y(q[1])}`).join(" "), class: "face " + (p.cls || "") })));
+  (spec.ellipses || []).forEach(e => svg.append(S("ellipse", { cx: X(e.c[0]), cy: Y(e.c[1]), rx: e.rx * k, ry: e.ry * k, class: "edge " + (e.cls || "") })));
+  (spec.right || []).forEach(([v, p1, p2]) => {   // Rechter-Winkel-Zeichen
+    const u = [X(p1[0]) - X(v[0]), Y(p1[1]) - Y(v[1])], w = [X(p2[0]) - X(v[0]), Y(p2[1]) - Y(v[1])];
+    const nu = Math.hypot(...u), nw = Math.hypot(...w), r = Math.min(13, nu / 3, nw / 3);
+    const a = [u[0] / nu * r, u[1] / nu * r], b = [w[0] / nw * r, w[1] / nw * r], V = [X(v[0]), Y(v[1])];
+    svg.append(S("path", { d: `M${V[0] + a[0]},${V[1] + a[1]} L${V[0] + a[0] + b[0]},${V[1] + a[1] + b[1]} L${V[0] + b[0]},${V[1] + b[1]}`, class: "ra" }));
+    svg.append(S("circle", { cx: V[0] + (a[0] + b[0]) * .45, cy: V[1] + (a[1] + b[1]) * .45, r: 1.6, class: "ra-dot" }));
+  });
+  (spec.segs || []).forEach(g => svg.append(S("line", { x1: X(g.a[0]), y1: Y(g.a[1]), x2: X(g.b[0]), y2: Y(g.b[1]), class: "edge " + (g.cls || "") })));
+  (spec.segs || []).filter(g => g.label != null).forEach(g => {
+    const t = g.at ?? .5, mx = X(g.a[0] + (g.b[0] - g.a[0]) * t), my = Y(g.a[1] + (g.b[1] - g.a[1]) * t);
+    let nx = -(Y(g.b[1]) - Y(g.a[1])), ny = X(g.b[0]) - X(g.a[0]); const nn = Math.hypot(nx, ny) || 1; nx /= nn; ny /= nn;
+    let side = g.side;
+    if (!side) side = (mx - X(cx)) * nx + (my - Y(cy)) * ny >= 0 ? 1 : -1;   // nach außen
+    const d = 13 + String(g.label).length * 2.2;
+    label(mx + nx * side * d, my + ny * side * d + 4, g.label, g.cls);
+  });
+  (spec.texts || []).forEach(t => label(X(t.at[0]), Y(t.at[1]) + 4, t.t, t.cls));
+  // Ansicht so erweitern, dass keine Beschriftung abgeschnitten wird
+  let vx0 = 0, vx1 = W, vy0 = 0, vy1 = H;
+  for (const [x, y, w] of boxes) { vx0 = Math.min(vx0, x - w / 2 - 4); vx1 = Math.max(vx1, x + w / 2 + 4); vy0 = Math.min(vy0, y - 16); vy1 = Math.max(vy1, y + 6); }
+  const VW = vx1 - vx0, VH = vy1 - vy0 + (spec.note === false ? 0 : 14);
+  if (spec.note !== false) svg.append(S("text", { x: vx0 + VW / 2, y: vy0 + VH - 5, "text-anchor": "middle", class: "tick-s" }, "Skizze, nicht maßstabsgetreu"));
+  svg.setAttribute("viewBox", `${vx0} ${vy0} ${VW} ${VH}`); svg.setAttribute("width", Math.round(VW)); svg.setAttribute("height", Math.round(VH));
+  return svg;
+}
+
 async function play(pkgId, topicId, carry) {
   render(card(null, msg("Lade …")));
   let pkg = await loadPackage(pkgId);
@@ -1570,7 +2482,16 @@ async function play(pkgId, topicId, carry) {
   const suggestEl = h("div", {});
   const pickOne = a => a[Math.floor(Math.random() * a.length)];
   const topicOf = t => topic?.title || t.topic || pkg.title;
-  const kindOf = t => topicOf(t) + "|" + (t.kind || String(t.q).split("\n")[0].replace(/\{\{[^}]*\}\}/g, "v").replace(/[−+-]?\d+([.,]\d+)?/g, "#").slice(0, 60));
+  const typLabel = t => t.typ || String(t.q).split("\n")[0].replace(/\{\{[^}]*\}\}/g, "v").replace(/[−+-]?\d+([.,]\d+)?/g, "#").slice(0, 80);
+  const kindOf = t => topicOf(t) + "|" + typLabel(t);
+  // Auswertung für die Lehrkraft: je Aufgabentyp bearbeitet (n), auf Anhieb richtig (r), falsch (f), übersprungen (u), mit Tipp (h)
+  function logStat(t, res, usedTip) {
+    if (!fb.increment) return;
+    const top = String(topicOf(t)).slice(0, 80), lab = typLabel(t).slice(0, 120), inc = fb.increment;
+    const u = { n: inc(1), [res]: inc(1), l: lab, tp: top, at: fb.serverTimestamp() };
+    if (usedTip) u.h = inc(1);
+    fb.update(R(`stats/${c}/${pkgId}/${pid}/${statKey(top + "|" + lab)}`), u).catch(e => console.warn("Auswertung nicht gespeichert:", e.code || e.message));
+  }
   const say = (...lines) => praiseEl.replaceChildren(...lines.filter(Boolean).map(l => h("div", {}, l)));
   const PRAISE = ["Sauber gelöst.", "Genau so.", "Ohne Hilfe gelöst.", "Sicher gelöst.", "Treffer.", "Stimmt genau."];
   const PRAISE_HARD = ["Schwere Aufgabe – sauber gelöst.", "Die war nicht leicht. Gut gemacht!", "Starke Leistung bei einer schweren Aufgabe."];
@@ -1646,7 +2567,7 @@ async function play(pkgId, topicId, carry) {
         if (t.type === "tuple" && Array.isArray(ref) && sameVec(val, ref, t.tol)) return text;
       }
       if (t.type === "expr" && sameFn(val, t.f, t.pos, 0.02)) return "Fast! Rechne mit exakten Werten (Brüchen) statt mit gerundeten Dezimalzahlen, z. B. 2/3 statt 0,67.";
-      if (t.type === "list" && val.length !== t.vals.length) return `Es gibt ${t.vals.length === 1 ? "genau eine Lösung" : t.vals.length + " Lösungen"}. ` + (st.meta.help || "");
+      if (t.type === "list" && val.length !== t.vals.length) return `Es gibt ${t.vals.length === 0 ? "keine Lösung" : t.vals.length === 1 ? "genau eine Lösung" : t.vals.length + " Lösungen"}. ` + (st.meta.help || "");
     }
     if (t.type === "num" && Array.isArray(t.diag)) {
       const x = parseNum(input);
@@ -1672,6 +2593,7 @@ async function play(pkgId, topicId, carry) {
       say("Gut, dass du drangeblieben bist – beim nächsten Mal klappt es auf Anhieb.");
       return "Richtig! Diesmal ohne Punkte, weil die Aufgabe vorher falsch war.";
     }
+    logStat(t, "r", st.tips > 0);
     const base = worthOf(st), noHelp = st.tips === 0;
     streak = noHelp ? streak + 1 : 0;
     const bonus = noHelp && base > 0 && streak >= STREAK_FROM ? Math.ceil(base * STREAK_BONUS_RATE) : 0;   // Serienbonus: +20 % der Aufgabenpunkte
@@ -1738,7 +2660,7 @@ async function play(pkgId, topicId, carry) {
       if (st.done) return;
       if (ok) return close([award(t, st)], "ok");
       if (!st.wrong) {
-        record(false, t); shaky.add(kindOf(t)); say();
+        record(false, t); shaky.add(kindOf(t)); say(); logStat(t, "f", st.tips > 0);
         st.wrong = true; const had = streak; streak = 0; upd(); if (had) persist();
       }
       fb.textContent = "Leider falsch. Versuch es nochmal – für diese Aufgabe gibt es aber keine Punkte mehr.";
@@ -1750,7 +2672,7 @@ async function play(pkgId, topicId, carry) {
     }
     function skip() {
       if (st.done) return;
-      if (!st.wrong) record(false, t);
+      if (!st.wrong) { record(false, t); logStat(t, "u", st.tips > 0); }
       shaky.add(kindOf(t)); say();
       const had = streak; streak = 0; upd(); if (had) persist();
       close([multi ? "Lösung: " : "Lösung der letzten Aufgabe: ", mathText(solutionOf(t))], "");
@@ -1775,7 +2697,7 @@ async function play(pkgId, topicId, carry) {
           if (t.type === "list") {
             const xs = parseNumList(v);
             if (t.vals.length > 1 && xs.length === 1 && /,\s/.test(v)) return { err: "Trenne mehrere Lösungen mit Semikolon (;), z. B. −3; 3." };
-            return { ok: sameSet(xs, t.vals, t.tol), val: xs, show: xs.map(fmtNum).join("; ") };
+            return { ok: sameSet(xs, t.vals, t.tol), val: xs, show: xs.length ? xs.map(fmtNum).join("; ") : "keine Lösung" };
           }
           if (t.type === "tuple") { const p = parseTuple(v, t.vals.length); return { ok: t.check ? t.check(p) : sameVec(p, t.vals, t.tol), val: p, show: `(${p.map(fmtNum).join(" | ")})` }; }
           return { ok: isRightOf(t, v) };
@@ -1797,9 +2719,9 @@ async function play(pkgId, topicId, carry) {
       };
       inp.addEventListener("keydown", e => { if (e.key === "Enter") check(); });
       inp.addEventListener("input", showPreview);
-      const keys = { expr: [v0, "^", "√", "(", ")", "/", "−"], eq: ["y =", "x", "^", "(", ")", "/", "−"], list: [";", "−", "/", "√"], tuple: ["(", "|", ")", "−", "/"] }[kind] || [];
+      const keys = { expr: [v0, "^", "√", "(", ")", "/", "−"], eq: ["y =", "x", "^", "(", ")", "/", "−"], list: [";", "−", "±", "/", "√", "keine"], tuple: ["(", "|", ")", "−", "/"] }[kind] || [];
       const insert = k => {
-        const txt = k === "−" ? "-" : k === "y =" ? "y = " : k === "|" ? " | " : k === ";" ? "; " : k;
+        const txt = k === "−" ? "-" : k === "keine" ? "keine" : k === "y =" ? "y = " : k === "|" ? " | " : k === ";" ? "; " : k;
         const a = inp.selectionStart ?? inp.value.length, b = inp.selectionEnd ?? inp.value.length;
         inp.setRangeText(txt, a, b, "end"); inp.focus(); showPreview();
       };
@@ -1826,6 +2748,7 @@ async function play(pkgId, topicId, carry) {
     graphEl.replaceChildren();
     if (cur.graph) graphEl.append(h("div", { class: "graph" }, graphSvg(cur.graph, false)));
     if (cur.figure === "quader") graphEl.append(h("div", { class: "graph" }, quaderSvg()));
+    else if (cur.figure && typeof cur.figure === "object") graphEl.append(h("div", { class: "graph" }, sketchSvg(cur.figure)));
     if (cur.graphs) graphEl.append(h("div", { class: "graph-grid" },
       cur.graphs.map(g => h("figure", {}, graphSvg(g.spec, true), h("figcaption", {}, g.label)))));
     guideEl.hidden = true;
@@ -1840,7 +2763,7 @@ async function play(pkgId, topicId, carry) {
     };
     const els = parts.map((p, i) => buildPart(p, "abcdefgh"[i], multi, onDone));
     const skipAllRow = h("div", { class: "row" }, multi ? h("button", { class: "secondary", onclick: () => {
-      els.forEach(e => { if (!e._st.done && !e._st.wrong) { record(false, e._task); shaky.add(kindOf(e._task)); } });
+      els.forEach(e => { if (!e._st.done && !e._st.wrong) { record(false, e._task); shaky.add(kindOf(e._task)); logStat(e._task, "u", e._st.tips > 0); } });
       const had = streak; streak = 0; upd(); if (had) persist(); say();
       fbEl.replaceChildren("Aufgabe übersprungen."); fbEl.className = "feedback";
       next();
@@ -2230,6 +3153,91 @@ function duelsTab() {
   ].filter(Boolean);
 }
 
+/* ---------- Auswertung: wer hat welchen Aufgabentyp wie oft bearbeitet, wie oft richtig/falsch ---------- */
+async function statsView(c, p) {
+  const cls = T.classes[c] || {};
+  const back = h("button", { class: "secondary small", onclick: teacherDash }, "← Lehrerbereich");
+  render(card(`Auswertung · ${cls.name || c} · ${p.title}`, back, msg("Lade …")));
+  let raw, players;
+  try { [raw, players] = await Promise.all([val(`stats/${c}/${p.id}`), val(`players/${c}`)]); }
+  catch (e) { return render(card("Auswertung", back, msg("Laden fehlgeschlagen: " + (e.code || e.message) + " – sind die neuen Firebase-Regeln veröffentlicht?", "err"))); }
+  raw = raw || {}; players = players || {};
+  const nameOf = pid => String(players[pid]?.name || "(gelöscht)");
+  const Z = () => ({ n: 0, r: 0, f: 0, u: 0, h: 0 });
+  const addTo = (a, b) => { for (const k of ["n", "r", "f", "u", "h"]) a[k] += Number(b?.[k]) || 0; return a; };
+  // Aufgabentypen sammeln
+  const types = {}, perStudent = {};
+  for (const [pid, ks] of Object.entries(raw)) for (const [k, v] of Object.entries(ks || {})) {
+    const ty = types[k] ||= { l: v.l || "?", tp: v.tp || "", tot: Z(), per: {} };
+    addTo(ty.tot, v); ty.per[pid] = addTo(Z(), v);
+    addTo(perStudent[pid] ||= Z(), v);
+  }
+  const order = (GENERATORS[p.id]?.topics || []).map(t => t.title);
+  const topicRank = tp => { const i = order.findIndex(o => o === tp || tp.startsWith(o.slice(0, 12))); return i < 0 ? 99 : i; };
+  const topics = [...new Set(Object.values(types).map(t => t.tp))].sort((a, b) => topicRank(a) - topicRank(b) || a.localeCompare(b, "de"));
+  const pct = o => o.n ? Math.round(100 * o.r / o.n) : null;
+  const quote = o => { const q = pct(o); return h("span", { class: "quote " + (q == null ? "" : q >= 75 ? "good" : q >= 50 ? "mid" : "low") }, q == null ? "–" : q + " %"); };
+  const head = first => h("tr", {}, h("th", {}, first), ...["bearbeitet", "auf Anhieb richtig", "falsch", "übersprungen", "mit Tipp", "Quote"].map(x => h("th", { class: "num" }, x)));
+  const cells = o => [o.n, o.r, o.f, o.u, o.h].map(x => h("td", { class: "num" }, String(x))).concat([h("td", { class: "num" }, quote(o))]);
+
+  const mode = T.statsMode || "typ";
+  const tabs = h("div", { class: "row tabs" },
+    h("button", { class: mode === "typ" ? "small" : "secondary small", onclick: () => { T.statsMode = "typ"; statsView(c, p); } }, "Nach Aufgabentyp"),
+    h("button", { class: mode === "sus" ? "small" : "secondary small", onclick: () => { T.statsMode = "sus"; statsView(c, p); } }, "Nach Schüler*in"));
+  const legend = h("p", { class: "hint" }, "Gezählt wird jede (Teil-)Aufgabe einmal. Auf Anhieb richtig: beim ersten Versuch richtig (auch mit Tipp). " +
+    "Falsch: erster Versuch falsch (danach evtl. korrigiert). Übersprungen: Lösung angezeigt, ohne es zu versuchen. Quote = auf Anhieb richtig ÷ bearbeitet.");
+  const pids = Object.keys(perStudent).sort((a, b) => nameOf(a).localeCompare(nameOf(b), "de"));
+  let body;
+  if (!pids.length) body = msg("Noch keine Daten. Die Auswertung füllt sich, sobald Schüler*innen in diesem Paket üben (gezählt wird ab dem Einspielen dieser Version).");
+  else if (mode === "typ") {
+    body = topics.map(tp => {
+      const ks = Object.keys(types).filter(k => types[k].tp === tp).sort((a, b) => types[b].tot.n - types[a].tot.n);
+      const sum = ks.reduce((a, k) => addTo(a, types[k].tot), Z());
+      return h("div", { class: "stat-topic" }, h("h3", {}, tp || "Ohne Thema", " ", h("span", { class: "hint" }, `· ${sum.n} bearbeitet · Quote `), quote(sum)),
+        h("div", { class: "scroll" }, h("table", { class: "tbl stattbl" }, head("Aufgabentyp"),
+          ks.flatMap(k => {
+            const ty = types[k], open = T.statsOpen?.[k];
+            const row = h("tr", { class: "clickable", onclick: () => { (T.statsOpen ||= {})[k] = !open; statsView(c, p); } },
+              h("td", {}, (open ? "▾ " : "▸ "), mathText(ty.l)), ...cells(ty.tot));
+            if (!open) return [row];
+            const sub = Object.keys(ty.per).sort((a, b) => (pct(ty.per[a]) ?? 101) - (pct(ty.per[b]) ?? 101) || nameOf(a).localeCompare(nameOf(b), "de"))
+              .map(pid => h("tr", { class: "sub" }, h("td", {}, "    " + nameOf(pid)), ...cells(ty.per[pid])));
+            return [row, ...sub];
+          }))));
+    });
+  } else {
+    const sel = T.statsStudent && perStudent[T.statsStudent] ? T.statsStudent : null;
+    const overview = h("div", { class: "scroll" }, h("table", { class: "tbl stattbl" }, head("Spitzname"),
+      pids.map(pid => h("tr", { class: "clickable" + (pid === sel ? " active" : ""), onclick: () => { T.statsStudent = pid === sel ? null : pid; statsView(c, p); } },
+        h("td", {}, (pid === sel ? "▾ " : "▸ ") + nameOf(pid)), ...cells(perStudent[pid])))));
+    const detail = sel ? h("div", {}, h("h3", {}, `Aufgabentypen von ${nameOf(sel)}`),
+      ...topics.map(tp => {
+        const ks = Object.keys(types).filter(k => types[k].tp === tp && types[k].per[sel]).sort((a, b) => (pct(types[a].per[sel]) ?? 101) - (pct(types[b].per[sel]) ?? 101));
+        if (!ks.length) return null;
+        return h("div", { class: "stat-topic" }, h("h4", {}, tp), h("div", { class: "scroll" }, h("table", { class: "tbl stattbl" }, head("Aufgabentyp"),
+          ks.map(k => h("tr", {}, h("td", {}, mathText(types[k].l)), ...cells(types[k].per[sel]))))));
+      }).filter(Boolean)) : h("p", { class: "hint" }, "Tippen Sie auf einen Namen, um die Aufgabentypen dieser Person zu sehen.");
+    body = [overview, detail];
+  }
+  const csv = () => {
+    const rows = [["Spitzname", "Thema", "Aufgabentyp", "bearbeitet", "auf Anhieb richtig", "falsch", "übersprungen", "mit Tipp", "Quote %"]];
+    for (const pid of pids) for (const tp of topics) for (const k of Object.keys(types).filter(k => types[k].tp === tp && types[k].per[pid])) {
+      const o = types[k].per[pid]; rows.push([nameOf(pid), tp, types[k].l, o.n, o.r, o.f, o.u, o.h, pct(o) ?? ""]);
+    }
+    const text = "﻿" + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+    const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" })), download: `Auswertung_${cls.name || c}_${p.title}.csv`.replace(/[\\/:*?"<>|·]+/g, "_") });
+    document.body.append(a); a.click(); a.remove();
+  };
+  const tools = h("div", { class: "row" },
+    h("button", { class: "secondary small", onclick: () => statsView(c, p) }, "Aktualisieren"),
+    pids.length ? h("button", { class: "secondary small", onclick: csv }, "Als Tabelle herunterladen (CSV)") : null,
+    pids.length ? h("button", { class: "danger small", onclick: async () => {
+      if (!confirm(`Auswertung von „${p.title}“ in ${cls.name || c} wirklich löschen? Punkte und Rangliste bleiben erhalten.`)) return;
+      try { await fb.remove(R(`stats/${c}/${p.id}`)); statsView(c, p); } catch (e) { alert("Fehlgeschlagen: " + (e.code || e.message)); }
+    } }, "Auswertung zurücksetzen") : null);
+  render(card(`Auswertung · ${cls.name || c} · ${p.title}`, back, tabs, legend, ...[body].flat(), tools));
+}
+
 function allPackages() {
   const list = Object.entries(GENERATORS).map(([id, g]) => ({ id, title: g.title, builtin: true }));
   Object.keys(T.custom).sort(byName(T.custom)).forEach(id => list.push({ id, title: T.custom[id].title || "Ohne Titel", builtin: false }));
@@ -2278,6 +3286,7 @@ function classCard(id) {
     return h("div", { class: "pkg-row" },
       h("label", {}, cb, p.title, h("span", { class: "tag" }, p.builtin ? "Zufall" : "eigenes")),
       on ? h("span", { class: "actions" },
+        h("button", { class: "small", onclick: () => statsView(id, p) }, "Auswertung"),
         h("a", { class: "btn-link secondary small", target: "_blank", href: `${baseUrl()}?klasse=${encodeURIComponent(id)}&paket=${encodeURIComponent(p.id)}&beamer=1` }, "Beamer-Rangliste"),
         h("button", { class: "danger small", onclick: async () => {
           if (!confirm(`Rangliste von „${p.title}“ in ${c.name} wirklich zurücksetzen? Alle Punkte in diesem Paket gehen verloren.`)) return;
@@ -2336,6 +3345,8 @@ async function deleteStudent(c, pid, name) {
     const scores = (await val(`scores/${c}`)) || {};
     const upd = { [`players/${c}/${pid}`]: null, [`secrets/${c}/${pid}`]: null, [`devices/${c}/${pid}`]: null };
     Object.keys(scores).forEach(pkg => { upd[`scores/${c}/${pkg}/${pid}`] = null; });
+    const stats = (await val(`stats/${c}`).catch(() => null)) || {};
+    Object.keys(stats).forEach(pkg => { upd[`stats/${c}/${pkg}/${pid}`] = null; });
     await fb.update(R(), upd);
     teacherDash();
   } catch (e) { alert("Fehlgeschlagen: " + (e.code || e.message)); }
@@ -2345,7 +3356,7 @@ async function deleteClass(c) {
   const name = T.classes[c]?.name || c;
   if (!confirm(`Klasse „${name}“ mit allen Schülern und Ranglisten endgültig löschen?`)) return;
   try {
-    const upd = { [`classes/${c}`]: null, [`players/${c}`]: null, [`secrets/${c}`]: null, [`devices/${c}`]: null, [`scores/${c}`]: null };
+    const upd = { [`classes/${c}`]: null, [`players/${c}`]: null, [`secrets/${c}`]: null, [`devices/${c}`]: null, [`scores/${c}`]: null, [`stats/${c}`]: null };
     Object.entries(T.duels || {}).forEach(([id, d]) => {
       if (d.classes?.[c] && mine(d)) { upd[`duels/${id}/classes/${c}`] = null; upd[`duels/${id}/accepted/${c}`] = null; }
     });
